@@ -4,6 +4,7 @@ import {
   DEFAULT_RULES,
   DEFAULT_SIMULATION_CONFIG,
   VALID_PENETRATIONS,
+  PEEK_STYLES,
 } from "@/lib/types";
 
 export const RULES_STORAGE_KEY = "blackjack-rules";
@@ -41,6 +42,9 @@ export function sanitizeRules(value: unknown): BlackjackRules {
   const penetration = allowed.includes(value.penetration as number)
     ? (value.penetration as number)
     : allowed[allowed.length - 1];
+  result.peekStyle = PEEK_STYLES.includes(value.peekStyle as BlackjackRules["peekStyle"])
+    ? value.peekStyle
+    : DEFAULT_RULES.peekStyle;
   result.deckCount = deckCount;
   result.penetration = penetration;
   return result as unknown as BlackjackRules;

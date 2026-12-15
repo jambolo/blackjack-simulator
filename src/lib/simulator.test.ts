@@ -175,6 +175,75 @@ describe('split blackjacks (SIM-01)', () => {
   });
 });
 
+describe('European peek style (no hole card)', () => {
+  const c = (rank: string, value: number) => ({ suit: 'spades' as const, rank, value });
+  const play = (script: ReturnType<typeof c>[]) => {
+    const deck = new Deck(6);
+    deck.loadCards([...script, ...Array.from({ length: 110 }, () => c('2', 2))] as never);
+    return new BlackjackGame({ ...DEFAULT_RULES, peekStyle: 'european' }, { deck }).playHand();
+  };
+
+  it('deals the dealer second card after the player stands', () => {
+    const r = play([c('10', 10), c('10', 10), c('7', 7), c('A', 11)]);
+    expect(r.playerHands[0].cards.map((x) => x.rank)).toEqual(['10', '7']);
+    expect(r.dealerHand.cards.map((x) => x.rank)).toEqual(['10', 'A']);
+    expect(r.dealerHand.isBlackjack).toBe(true);
+    expect(r.results).toEqual(['loss']);
+    expect(r.netWin).toBe(-1);
+  });
+
+  it('player acts before a dealer blackjack is known', () => {
+    const r = play([c('6', 6), c('A', 11), c('5', 5), c('9', 9), c('K', 10)]);
+    expect(r.playerHands[0].total).toBe(20);
+    expect(r.dealerHand.isBlackjack).toBe(true);
+    expect(r.results).toEqual(['loss']);
+  });
+
+  it('player blackjack pushes a dealer blackjack', () => {
+    const r = play([c('A', 11), c('10', 10), c('K', 10), c('A', 11)]);
+    expect(r.results).toEqual(['push']);
+    expect(r.netWin).toBe(0);
+  });
+
+  it('player blackjack pays 3:2 and the dealer draws only one more card', () => {
+    const r = play([c('A', 11), c('10', 10), c('K', 10), c('6', 6)]);
+    expect(r.dealerHand.cards.length).toBe(2);
+    expect(r.results).toEqual(['blackjack']);
+    expect(r.netWin).toBe(1.5);
+  });
+
+  describe('surrender', () => {
+    const playLS = (script: ReturnType<typeof c>[]) => {
+      const deck = new Deck(6);
+      deck.loadCards([...script, ...Array.from({ length: 110 }, () => c('2', 2))] as never);
+      return new BlackjackGame({ ...DEFAULT_RULES, peekStyle: 'european', lateSurrender: true }, { deck }).playHand();
+    };
+
+    it('dealer blackjack voids the surrender and takes the full bet', () => {
+      const r = playLS([c('10', 10), c('10', 10), c('6', 6), c('A', 11)]);
+      expect(r.playerHands[0].surrendered).toBe(true);
+      expect(r.dealerHand.cards.map((x) => x.rank)).toEqual(['10', 'A']);
+      expect(r.results).toEqual(['loss']);
+      expect(r.netWin).toBe(-1);
+    });
+
+    it('surrender loses half when the dealer has no blackjack, and the dealer draws only one more card', () => {
+      const r = playLS([c('10', 10), c('10', 10), c('6', 6), c('5', 5)]);
+      expect(r.playerHands[0].surrendered).toBe(true);
+      expect(r.dealerHand.cards.length).toBe(2);
+      expect(r.results).toEqual(['loss']);
+      expect(r.netWin).toBe(-0.5);
+    });
+  });
+
+  it('dealer draws no second card when the player busts', () => {
+    const r = play([c('10', 10), c('10', 10), c('6', 6), c('K', 10)]);
+    expect(r.playerHands[0].total).toBe(26);
+    expect(r.dealerHand.cards.length).toBe(1);
+    expect(r.results).toEqual(['loss']);
+  });
+});
+
 describe('shoe counting and runSimulation', () => {
   it('playShoes(1) plays exactly one complete shoe', () => {
     const deck = new Deck(6, createSeededRng(7));

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material';
 import { appTheme } from '@/theme';
 import { DEFAULT_RULES } from '@/lib/types';
@@ -13,6 +13,7 @@ const SWITCH_LABELS = [
   'Resplit Aces (RSA)',
   'Hit After Split Aces (HSA)',
   'Late Surrender (LS)',
+  'European No Hole Card (ENHC)',
 ];
 
 function renderIt(disabled?: boolean) {
@@ -35,7 +36,7 @@ describe('RuleConfiguration', () => {
 
   it('colours the rule summary text', () => {
     renderIt();
-    expect(window.getComputedStyle(screen.getByText('Split up to 4 hands')).color).toBe('rgba(0, 0, 0, 0.6)');
+    expect(window.getComputedStyle(screen.getByText(/^Split up to 4 hands/)).color).toBe('rgba(0, 0, 0, 0.6)');
   });
 
   it('labels the penetration control as decks left at reshuffle', () => {
@@ -62,5 +63,18 @@ describe('RuleConfiguration', () => {
       expect((screen.getByLabelText(l) as HTMLInputElement).disabled).toBe(false);
     }
     expect((screen.getByRole('button', { name: 'Reset to Defaults' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('toggles ENHC between american and european peek styles', () => {
+    const onRulesChange = vi.fn();
+    render(
+      <ThemeProvider theme={appTheme}>
+        <RuleConfiguration rules={DEFAULT_RULES} onRulesChange={onRulesChange} />
+      </ThemeProvider>,
+    );
+    const enhc = screen.getByLabelText('European No Hole Card (ENHC)') as HTMLInputElement;
+    expect(enhc.checked).toBe(false);
+    fireEvent.click(enhc);
+    expect(onRulesChange).toHaveBeenCalledWith({ ...DEFAULT_RULES, peekStyle: 'european' });
   });
 });

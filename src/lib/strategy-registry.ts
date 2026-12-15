@@ -1,31 +1,55 @@
 // Import strategy files as modules for build-time inclusion  
-import { BlackjackRules, DEFAULT_RULES } from './types';
+import { BlackjackRules, DEFAULT_RULES, PEEK_STYLES, PeekStyle } from './types';
 import type { BasicStrategyData, StrategyAction } from './strategy-loader';
 
-import D1_H17_DAS_LS from '@/assets/strategies/1D_H17_DAS_LS.json';
-import D1_H17_DAS_NS from '@/assets/strategies/1D_H17_DAS_NS.json';
-import D1_H17_NDAS_LS from '@/assets/strategies/1D_H17_NDAS_LS.json';
-import D1_H17_NDAS_NS from '@/assets/strategies/1D_H17_NDAS_NS.json';
-import D1_S17_DAS_LS from '@/assets/strategies/1D_S17_DAS_LS.json';
-import D1_S17_DAS_NS from '@/assets/strategies/1D_S17_DAS_NS.json';
-import D1_S17_NDAS_LS from '@/assets/strategies/1D_S17_NDAS_LS.json';
-import D1_S17_NDAS_NS from '@/assets/strategies/1D_S17_NDAS_NS.json';
-import D2_H17_DAS_LS from '@/assets/strategies/2D_H17_DAS_LS.json';
-import D2_H17_DAS_NS from '@/assets/strategies/2D_H17_DAS_NS.json';
-import D2_H17_NDAS_LS from '@/assets/strategies/2D_H17_NDAS_LS.json';
-import D2_H17_NDAS_NS from '@/assets/strategies/2D_H17_NDAS_NS.json';
-import D2_S17_DAS_LS from '@/assets/strategies/2D_S17_DAS_LS.json';
-import D2_S17_DAS_NS from '@/assets/strategies/2D_S17_DAS_NS.json';
-import D2_S17_NDAS_LS from '@/assets/strategies/2D_S17_NDAS_LS.json';
-import D2_S17_NDAS_NS from '@/assets/strategies/2D_S17_NDAS_NS.json';
-import D6_H17_DAS_LS from '@/assets/strategies/6D_H17_DAS_LS.json';
-import D6_H17_DAS_NS from '@/assets/strategies/6D_H17_DAS_NS.json';
-import D6_H17_NDAS_LS from '@/assets/strategies/6D_H17_NDAS_LS.json';
-import D6_H17_NDAS_NS from '@/assets/strategies/6D_H17_NDAS_NS.json';
-import D6_S17_DAS_LS from '@/assets/strategies/6D_S17_DAS_LS.json';
-import D6_S17_DAS_NS from '@/assets/strategies/6D_S17_DAS_NS.json';
-import D6_S17_NDAS_LS from '@/assets/strategies/6D_S17_NDAS_LS.json';
-import D6_S17_NDAS_NS from '@/assets/strategies/6D_S17_NDAS_NS.json';
+import A1_H17_DAS_LS from '@/assets/strategies/1D_H17_DAS_LS-american.json';
+import A1_H17_DAS_NS from '@/assets/strategies/1D_H17_DAS_NS-american.json';
+import A1_H17_NDAS_LS from '@/assets/strategies/1D_H17_NDAS_LS-american.json';
+import A1_H17_NDAS_NS from '@/assets/strategies/1D_H17_NDAS_NS-american.json';
+import A1_S17_DAS_LS from '@/assets/strategies/1D_S17_DAS_LS-american.json';
+import A1_S17_DAS_NS from '@/assets/strategies/1D_S17_DAS_NS-american.json';
+import A1_S17_NDAS_LS from '@/assets/strategies/1D_S17_NDAS_LS-american.json';
+import A1_S17_NDAS_NS from '@/assets/strategies/1D_S17_NDAS_NS-american.json';
+import A2_H17_DAS_LS from '@/assets/strategies/2D_H17_DAS_LS-american.json';
+import A2_H17_DAS_NS from '@/assets/strategies/2D_H17_DAS_NS-american.json';
+import A2_H17_NDAS_LS from '@/assets/strategies/2D_H17_NDAS_LS-american.json';
+import A2_H17_NDAS_NS from '@/assets/strategies/2D_H17_NDAS_NS-american.json';
+import A2_S17_DAS_LS from '@/assets/strategies/2D_S17_DAS_LS-american.json';
+import A2_S17_DAS_NS from '@/assets/strategies/2D_S17_DAS_NS-american.json';
+import A2_S17_NDAS_LS from '@/assets/strategies/2D_S17_NDAS_LS-american.json';
+import A2_S17_NDAS_NS from '@/assets/strategies/2D_S17_NDAS_NS-american.json';
+import A6_H17_DAS_LS from '@/assets/strategies/6D_H17_DAS_LS-american.json';
+import A6_H17_DAS_NS from '@/assets/strategies/6D_H17_DAS_NS-american.json';
+import A6_H17_NDAS_LS from '@/assets/strategies/6D_H17_NDAS_LS-american.json';
+import A6_H17_NDAS_NS from '@/assets/strategies/6D_H17_NDAS_NS-american.json';
+import A6_S17_DAS_LS from '@/assets/strategies/6D_S17_DAS_LS-american.json';
+import A6_S17_DAS_NS from '@/assets/strategies/6D_S17_DAS_NS-american.json';
+import A6_S17_NDAS_LS from '@/assets/strategies/6D_S17_NDAS_LS-american.json';
+import A6_S17_NDAS_NS from '@/assets/strategies/6D_S17_NDAS_NS-american.json';
+import E1_H17_DAS_LS from '@/assets/strategies/1D_H17_DAS_LS_ENHC.json';
+import E1_H17_DAS_NS from '@/assets/strategies/1D_H17_DAS_NS_ENHC.json';
+import E1_H17_NDAS_LS from '@/assets/strategies/1D_H17_NDAS_LS_ENHC.json';
+import E1_H17_NDAS_NS from '@/assets/strategies/1D_H17_NDAS_NS_ENHC.json';
+import E1_S17_DAS_LS from '@/assets/strategies/1D_S17_DAS_LS_ENHC.json';
+import E1_S17_DAS_NS from '@/assets/strategies/1D_S17_DAS_NS_ENHC.json';
+import E1_S17_NDAS_LS from '@/assets/strategies/1D_S17_NDAS_LS_ENHC.json';
+import E1_S17_NDAS_NS from '@/assets/strategies/1D_S17_NDAS_NS_ENHC.json';
+import E2_H17_DAS_LS from '@/assets/strategies/2D_H17_DAS_LS_ENHC.json';
+import E2_H17_DAS_NS from '@/assets/strategies/2D_H17_DAS_NS_ENHC.json';
+import E2_H17_NDAS_LS from '@/assets/strategies/2D_H17_NDAS_LS_ENHC.json';
+import E2_H17_NDAS_NS from '@/assets/strategies/2D_H17_NDAS_NS_ENHC.json';
+import E2_S17_DAS_LS from '@/assets/strategies/2D_S17_DAS_LS_ENHC.json';
+import E2_S17_DAS_NS from '@/assets/strategies/2D_S17_DAS_NS_ENHC.json';
+import E2_S17_NDAS_LS from '@/assets/strategies/2D_S17_NDAS_LS_ENHC.json';
+import E2_S17_NDAS_NS from '@/assets/strategies/2D_S17_NDAS_NS_ENHC.json';
+import E6_H17_DAS_LS from '@/assets/strategies/6D_H17_DAS_LS_ENHC.json';
+import E6_H17_DAS_NS from '@/assets/strategies/6D_H17_DAS_NS_ENHC.json';
+import E6_H17_NDAS_LS from '@/assets/strategies/6D_H17_NDAS_LS_ENHC.json';
+import E6_H17_NDAS_NS from '@/assets/strategies/6D_H17_NDAS_NS_ENHC.json';
+import E6_S17_DAS_LS from '@/assets/strategies/6D_S17_DAS_LS_ENHC.json';
+import E6_S17_DAS_NS from '@/assets/strategies/6D_S17_DAS_NS_ENHC.json';
+import E6_S17_NDAS_LS from '@/assets/strategies/6D_S17_NDAS_LS_ENHC.json';
+import E6_S17_NDAS_NS from '@/assets/strategies/6D_S17_NDAS_NS_ENHC.json';
 
 // Strategy file format from the JSON files
 export interface StrategyFile {
@@ -114,9 +138,12 @@ function describe(
   dealerStands17: boolean,
   das: boolean,
   surrender: boolean,
+  european: boolean,
 ): string {
-  return `${decks}, ${dealerStands17 ? 'S17' : 'H17'}, ${das ? 'DAS' : 'NDAS'}, ${surrender ? 'LS' : 'NS'}`;
+  return `${decks}, ${dealerStands17 ? 'S17' : 'H17'}, ${das ? 'DAS' : 'NDAS'}, ${surrender ? 'LS' : 'NS'}${european ? ', ENHC' : ''}`;
 }
+
+const PEEK_STYLE_META: Record<PeekStyle, string> = { american: 'American', european: 'European' };
 
 function metaSummary(meta: StrategyFile['meta']): string {
   const [lo, hi] = meta.decks;
@@ -124,7 +151,13 @@ function metaSummary(meta: StrategyFile['meta']): string {
   if (lo === 1 && hi === 1) decks = '1 deck';
   else if (lo === hi) decks = `${lo} decks`;
   else decks = `${lo}-${hi} decks`;
-  return describe(decks, meta.dealer_stands_on_soft_17, meta.double_after_split_allowed, meta.surrender_allowed);
+  return describe(
+    decks,
+    meta.dealer_stands_on_soft_17,
+    meta.double_after_split_allowed,
+    meta.surrender_allowed,
+    meta.peek_style === PEEK_STYLE_META.european,
+  );
 }
 
 function rulesSummary(rules: BlackjackRules): string {
@@ -133,6 +166,7 @@ function rulesSummary(rules: BlackjackRules): string {
     !rules.dealerHitsSoft17,
     rules.doubleAfterSplit,
     rules.lateSurrender,
+    rules.peekStyle === 'european',
   );
 }
 
@@ -159,30 +193,54 @@ function chart(file: string, json: unknown): StrategyChart {
 }
 
 export const STRATEGY_CHARTS: readonly StrategyChart[] = [
-  chart('1D_H17_DAS_LS', D1_H17_DAS_LS),
-  chart('1D_H17_DAS_NS', D1_H17_DAS_NS),
-  chart('1D_H17_NDAS_LS', D1_H17_NDAS_LS),
-  chart('1D_H17_NDAS_NS', D1_H17_NDAS_NS),
-  chart('1D_S17_DAS_LS', D1_S17_DAS_LS),
-  chart('1D_S17_DAS_NS', D1_S17_DAS_NS),
-  chart('1D_S17_NDAS_LS', D1_S17_NDAS_LS),
-  chart('1D_S17_NDAS_NS', D1_S17_NDAS_NS),
-  chart('2D_H17_DAS_LS', D2_H17_DAS_LS),
-  chart('2D_H17_DAS_NS', D2_H17_DAS_NS),
-  chart('2D_H17_NDAS_LS', D2_H17_NDAS_LS),
-  chart('2D_H17_NDAS_NS', D2_H17_NDAS_NS),
-  chart('2D_S17_DAS_LS', D2_S17_DAS_LS),
-  chart('2D_S17_DAS_NS', D2_S17_DAS_NS),
-  chart('2D_S17_NDAS_LS', D2_S17_NDAS_LS),
-  chart('2D_S17_NDAS_NS', D2_S17_NDAS_NS),
-  chart('6D_H17_DAS_LS', D6_H17_DAS_LS),
-  chart('6D_H17_DAS_NS', D6_H17_DAS_NS),
-  chart('6D_H17_NDAS_LS', D6_H17_NDAS_LS),
-  chart('6D_H17_NDAS_NS', D6_H17_NDAS_NS),
-  chart('6D_S17_DAS_LS', D6_S17_DAS_LS),
-  chart('6D_S17_DAS_NS', D6_S17_DAS_NS),
-  chart('6D_S17_NDAS_LS', D6_S17_NDAS_LS),
-  chart('6D_S17_NDAS_NS', D6_S17_NDAS_NS),
+  chart('1D_H17_DAS_LS-american', A1_H17_DAS_LS),
+  chart('1D_H17_DAS_NS-american', A1_H17_DAS_NS),
+  chart('1D_H17_NDAS_LS-american', A1_H17_NDAS_LS),
+  chart('1D_H17_NDAS_NS-american', A1_H17_NDAS_NS),
+  chart('1D_S17_DAS_LS-american', A1_S17_DAS_LS),
+  chart('1D_S17_DAS_NS-american', A1_S17_DAS_NS),
+  chart('1D_S17_NDAS_LS-american', A1_S17_NDAS_LS),
+  chart('1D_S17_NDAS_NS-american', A1_S17_NDAS_NS),
+  chart('2D_H17_DAS_LS-american', A2_H17_DAS_LS),
+  chart('2D_H17_DAS_NS-american', A2_H17_DAS_NS),
+  chart('2D_H17_NDAS_LS-american', A2_H17_NDAS_LS),
+  chart('2D_H17_NDAS_NS-american', A2_H17_NDAS_NS),
+  chart('2D_S17_DAS_LS-american', A2_S17_DAS_LS),
+  chart('2D_S17_DAS_NS-american', A2_S17_DAS_NS),
+  chart('2D_S17_NDAS_LS-american', A2_S17_NDAS_LS),
+  chart('2D_S17_NDAS_NS-american', A2_S17_NDAS_NS),
+  chart('6D_H17_DAS_LS-american', A6_H17_DAS_LS),
+  chart('6D_H17_DAS_NS-american', A6_H17_DAS_NS),
+  chart('6D_H17_NDAS_LS-american', A6_H17_NDAS_LS),
+  chart('6D_H17_NDAS_NS-american', A6_H17_NDAS_NS),
+  chart('6D_S17_DAS_LS-american', A6_S17_DAS_LS),
+  chart('6D_S17_DAS_NS-american', A6_S17_DAS_NS),
+  chart('6D_S17_NDAS_LS-american', A6_S17_NDAS_LS),
+  chart('6D_S17_NDAS_NS-american', A6_S17_NDAS_NS),
+  chart('1D_H17_DAS_LS_ENHC', E1_H17_DAS_LS),
+  chart('1D_H17_DAS_NS_ENHC', E1_H17_DAS_NS),
+  chart('1D_H17_NDAS_LS_ENHC', E1_H17_NDAS_LS),
+  chart('1D_H17_NDAS_NS_ENHC', E1_H17_NDAS_NS),
+  chart('1D_S17_DAS_LS_ENHC', E1_S17_DAS_LS),
+  chart('1D_S17_DAS_NS_ENHC', E1_S17_DAS_NS),
+  chart('1D_S17_NDAS_LS_ENHC', E1_S17_NDAS_LS),
+  chart('1D_S17_NDAS_NS_ENHC', E1_S17_NDAS_NS),
+  chart('2D_H17_DAS_LS_ENHC', E2_H17_DAS_LS),
+  chart('2D_H17_DAS_NS_ENHC', E2_H17_DAS_NS),
+  chart('2D_H17_NDAS_LS_ENHC', E2_H17_NDAS_LS),
+  chart('2D_H17_NDAS_NS_ENHC', E2_H17_NDAS_NS),
+  chart('2D_S17_DAS_LS_ENHC', E2_S17_DAS_LS),
+  chart('2D_S17_DAS_NS_ENHC', E2_S17_DAS_NS),
+  chart('2D_S17_NDAS_LS_ENHC', E2_S17_NDAS_LS),
+  chart('2D_S17_NDAS_NS_ENHC', E2_S17_NDAS_NS),
+  chart('6D_H17_DAS_LS_ENHC', E6_H17_DAS_LS),
+  chart('6D_H17_DAS_NS_ENHC', E6_H17_DAS_NS),
+  chart('6D_H17_NDAS_LS_ENHC', E6_H17_NDAS_LS),
+  chart('6D_H17_NDAS_NS_ENHC', E6_H17_NDAS_NS),
+  chart('6D_S17_DAS_LS_ENHC', E6_S17_DAS_LS),
+  chart('6D_S17_DAS_NS_ENHC', E6_S17_DAS_NS),
+  chart('6D_S17_NDAS_LS_ENHC', E6_S17_NDAS_LS),
+  chart('6D_S17_NDAS_NS_ENHC', E6_S17_NDAS_NS),
 ];
 
 /**
@@ -191,6 +249,7 @@ export const STRATEGY_CHARTS: readonly StrategyChart[] = [
 export function selectChart(rules: BlackjackRules): StrategyChart {
   const matches = STRATEGY_CHARTS.filter(
     (c) =>
+      c.meta.peek_style === PEEK_STYLE_META[rules.peekStyle] &&
       c.meta.decks[0] <= rules.deckCount &&
       rules.deckCount <= c.meta.decks[1] &&
       c.meta.dealer_stands_on_soft_17 === !rules.dealerHitsSoft17 &&
@@ -209,19 +268,22 @@ export function selectChart(rules: BlackjackRules): StrategyChart {
 }
 
 export function strategyCacheKey(rules: BlackjackRules): string {
-  return `${rules.deckCount}d-${rules.dealerHitsSoft17 ? 'h17' : 's17'}-${rules.doubleAfterSplit ? 'das' : 'ndas'}-${rules.lateSurrender ? 'ls' : 'ns'}`;
+  return `${rules.deckCount}d-${rules.dealerHitsSoft17 ? 'h17' : 's17'}-${rules.doubleAfterSplit ? 'das' : 'ndas'}-${rules.lateSurrender ? 'ls' : 'ns'}-${rules.peekStyle}`;
 }
 
-export const UI_RULE_COMBINATIONS: readonly BlackjackRules[] = ([1, 2, 6] as const).flatMap((deckCount) =>
-  [true, false].flatMap((dealerHitsSoft17) =>
-    [true, false].flatMap((doubleAfterSplit) =>
-      [true, false].map((lateSurrender) => ({
-        ...DEFAULT_RULES,
-        deckCount,
-        dealerHitsSoft17,
-        doubleAfterSplit,
-        lateSurrender,
-      })),
+export const UI_RULE_COMBINATIONS: readonly BlackjackRules[] = PEEK_STYLES.flatMap((peekStyle) =>
+  ([1, 2, 6] as const).flatMap((deckCount) =>
+    [true, false].flatMap((dealerHitsSoft17) =>
+      [true, false].flatMap((doubleAfterSplit) =>
+        [true, false].map((lateSurrender) => ({
+          ...DEFAULT_RULES,
+          peekStyle,
+          deckCount,
+          dealerHitsSoft17,
+          doubleAfterSplit,
+          lateSurrender,
+        })),
+      ),
     ),
   ),
 );

@@ -6,8 +6,8 @@ Everything runs locally in your browser. Simulations are spread across up to 8 W
 
 ## What it does
 
-- Simulates blackjack under configurable rules: deck count, penetration, dealer hits/stands on soft 17, double after split, resplit aces, hit split aces, and late surrender.
-- Plays every hand with the basic strategy chart that matches the selected rules. Charts cover 1, 2 and 6 decks x H17/S17 x DAS/no DAS x surrender/no surrender.
+- Simulates blackjack under configurable rules: deck count, penetration, European no hole card (ENHC), dealer hits/stands on soft 17, double after split, resplit aces, hit split aces, and late surrender.
+- Plays every hand with the basic strategy chart that matches the selected rules. Charts cover American/European (ENHC) x 1, 2 and 6 decks x H17/S17 x DAS/no DAS x surrender/no surrender. The charts are from the [Wizard of Odds Blackjack Strategy Calculator](https://wizardofodds.com/games/blackjack/strategy/calculator/).
 - Tracks the Hi-Lo running count and true count for every hand.
 - Reports house edge, win rate, hand outcomes, player actions, and results broken down by true count.
 - Models a simple count-based betting spread and shows the returns it would have produced.
@@ -38,13 +38,14 @@ In **Game Rules Configuration**:
 | Double After Split (DAS) | on/off | Allow doubling on split hands |
 | Resplit Aces (RSA) | on/off | Allow splitting aces again |
 | Hit After Split Aces (HSA) | on/off | Allow drawing more than one card to split aces |
-| Late Surrender (LS) | on/off | Allow surrendering the first two cards after the dealer checks for blackjack |
+| Late Surrender (LS) | on/off | Allow surrendering the first two cards (ENHC off: after the dealer checks for blackjack; ENHC on: before the dealer's second card; a dealer blackjack voids the surrender and takes the full bet) |
+| European No Hole Card (ENHC) | on/off | Off: dealer takes a hole card and checks for blackjack before you play. On: no hole card; the dealer's second card comes after you play, and a dealer blackjack takes every bet, including doubles and splits |
 
-Fixed rules: the dealer peeks for blackjack (American style), you can split up to 4 hands, double on any first two cards, and blackjack pays 3:2.
+Fixed rules: you can split up to 4 hands, double on any first two cards, and blackjack pays 3:2.
 
-**Active Strategy** shows the selected chart's name (decks, H17/S17, DAS/NDAS, LS/NS, all taken from the chart). There is one chart per combination of deck count, H17/S17, DAS and late surrender (24 charts).
+**Active Strategy** shows the selected chart's name (decks, H17/S17, DAS/NDAS, LS/NS, plus ENHC for European, all taken from the chart). There is one chart per combination of peek style, deck count, H17/S17, DAS and late surrender (48 charts).
 
-Rules and shoe count are saved in your browser and restored on your next visit. Invalid or unrecognised saved values fall back to the defaults, and **Try Again** on the error screen clears saved settings. **Reset to Defaults** restores 6 decks, 2 decks left at reshuffle, H17, DAS, no surrender.
+Rules and shoe count are saved in your browser and restored on your next visit. Invalid or unrecognised saved values fall back to the defaults, and **Try Again** on the error screen clears saved settings. **Reset to Defaults** restores 6 decks, 2 decks left at reshuffle, H17, DAS, no surrender, no ENHC.
 
 ### 2. Choose how many shoes to run
 

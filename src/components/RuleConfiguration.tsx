@@ -161,17 +161,27 @@ export function RuleConfiguration({ rules, onRulesChange, disabled = false }: Ru
               }
               label="Late Surrender (LS)"
             />
+            <FormControlLabel
+              control={
+                <Switch
+                  id="enhc"
+                  disabled={disabled}
+                  checked={rules.peekStyle === 'european'}
+                  onChange={(_, checked) => updateRule('peekStyle', checked ? 'european' : 'american')}
+                />
+              }
+              label="European No Hole Card (ENHC)"
+            />
           </Stack>
         </Box>
 
         <Box sx={{ mt: 3 }}>
           <Typography variant="subtitle1" color="primary" sx={{ mb: 1 }}>
-            Rule Summary
+            Fixed Rules Summary
           </Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>Dealer checks for blackjack (American style)</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>Split up to 4 hands</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>Double on any first two cards</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>Blackjack pays 3:2</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>Split up to 4 hands <em>(alternatives: 2 or 3 hands)</em></Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>Double on any first two cards <em>(alternatives: 9–11 or 10–11 only)</em></Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>Blackjack pays 3:2 <em>(alternative: 6:5)</em></Typography>
         </Box>
       </CardContent>
     </Card>

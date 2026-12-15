@@ -1,4 +1,8 @@
+export const PEEK_STYLES = ['american', 'european'] as const;
+export type PeekStyle = (typeof PEEK_STYLES)[number];
+
 export interface BlackjackRules {
+  peekStyle: PeekStyle;
   deckCount: 1 | 2 | 6;
   penetration: 0.5 | 1 | 1.5 | 2;
   dealerHitsSoft17: boolean;
@@ -70,6 +74,7 @@ export interface SimulationStats {
 }
 
 export const DEFAULT_RULES: BlackjackRules = {
+  peekStyle: 'american',
   deckCount: 6,
   penetration: 2,
   dealerHitsSoft17: true,
