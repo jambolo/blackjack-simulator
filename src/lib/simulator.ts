@@ -114,8 +114,9 @@ export class BlackjackGame {
       let winAmount: number;
 
       if (playerHand.surrendered) {
+        // A dealer blackjack (possible only with no hole card) voids the surrender
         result = 'loss';
-        winAmount = -playerHand.bet * 0.5; // Lose half bet
+        winAmount = dealerHand.isBlackjack ? -playerHand.bet : -playerHand.bet * 0.5;
       } else if (playerHand.total > 21) {
         result = 'loss';
         winAmount = -playerHand.bet;
@@ -173,45 +174,68 @@ export class BlackjackGame {
       this.stats.trueCountFrequency[trueCountAtStart] = 1;
     }
 
-    const playerCard1 = this.deck.deal();
-    const dealerCard1 = this.deck.deal();
-    const playerCard2 = this.deck.deal();
-    const dealerCard2 = this.deck.deal();
+    const result = this.rules.peekStyle === 'european' ? this.playEuropeanRound() : this.playAmericanRound();
+    this.updateStats(result);
+    this.finishShoeIfNeeded();
+    return result;
+  }
 
-    this.cardCounter.countCard(playerCard1);
-    this.cardCounter.countCard(dealerCard1);
-    this.cardCounter.countCard(playerCard2);
-    this.cardCounter.countCard(dealerCard2);
+  private dealCard(): Card {
+    const card = this.deck.deal();
+    this.cardCounter.countCard(card);
+    return card;
+  }
+
+  // Dealer takes a hole card and peeks for blackjack before the player acts.
+  private playAmericanRound(): GameResult {
+    const playerCard1 = this.dealCard();
+    const dealerCard1 = this.dealCard();
+    const playerCard2 = this.dealCard();
+    const dealerCard2 = this.dealCard();
 
     const playerHand = this.createHand([playerCard1, playerCard2]);
     const dealerHand = this.dealerLogic.createHand([dealerCard1, dealerCard2]);
 
     if (this.dealerLogic.hasBlackjack(dealerHand)) {
-      const result = this.calculateResults([playerHand], dealerHand);
-      this.updateStats(result);
-      this.finishShoeIfNeeded();
-      return result;
+      return this.calculateResults([playerHand], dealerHand);
     }
 
     const dealerUpCard = this.dealerLogic.getUpCardValue(dealerHand);
     const finalPlayerHands = this.playPlayerHand(playerHand, dealerUpCard);
 
-    let hasNonBustedHands = false;
-    for (let i = 0; i < finalPlayerHands.length; i++) {
-      const h = finalPlayerHands[i];
-      if (h.total <= 21 && !h.surrendered && !h.isBlackjack) {
-        hasNonBustedHands = true;
-        break;
-      }
-    }
-    if (hasNonBustedHands) {
+    if (finalPlayerHands.some((h) => h.total <= 21 && !h.surrendered && !h.isBlackjack)) {
       this.playDealerHand(dealerHand);
     }
 
-    const result = this.calculateResults(finalPlayerHands, dealerHand);
-    this.updateStats(result);
-    this.finishShoeIfNeeded();
-    return result;
+    return this.calculateResults(finalPlayerHands, dealerHand);
+  }
+
+  // No hole card: dealer draws a second card only after the player acts, and a dealer
+  // blackjack then takes every bet still in play, including doubles, splits and surrenders.
+  private playEuropeanRound(): GameResult {
+    const playerCard1 = this.dealCard();
+    const dealerCard1 = this.dealCard();
+    const playerCard2 = this.dealCard();
+
+    const playerHand = this.createHand([playerCard1, playerCard2]);
+    const dealerHand = this.dealerLogic.createHand([dealerCard1]);
+
+    const dealerUpCard = this.dealerLogic.getUpCardValue(dealerHand);
+    const finalPlayerHands = this.playPlayerHand(playerHand, dealerUpCard);
+
+    const unbusted = finalPlayerHands.filter((h) => h.total <= 21);
+    if (unbusted.length > 0) {
+      dealerHand.cards.push(this.dealCard());
+      const { total, soft } = HandCalculator.calculateHand(dealerHand.cards);
+      dealerHand.total = total;
+      dealerHand.soft = soft;
+      dealerHand.isBlackjack = HandCalculator.isBlackjack(dealerHand.cards);
+      if (!dealerHand.isBlackjack && unbusted.some((h) => !h.surrendered && !h.isBlackjack)) {
+        this.playDealerHand(dealerHand);
+      }
+    }
+
+    return this.calculateResults(finalPlayerHands, dealerHand);
   }
 
   private finishShoeIfNeeded(): void {

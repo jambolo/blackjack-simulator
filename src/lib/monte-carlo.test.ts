@@ -5,6 +5,7 @@ import type { BlackjackRules } from './types';
 
 function simulate(dealerHitsSoft17: boolean) {
   const rules: BlackjackRules = {
+    peekStyle: 'american',
     deckCount: 6,
     penetration: 2,
     dealerHitsSoft17,

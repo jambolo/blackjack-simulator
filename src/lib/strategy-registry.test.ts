@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import D6_H17_DAS_LS from '@/assets/strategies/6D_H17_DAS_LS.json';
+import D6_H17_DAS_LS from '@/assets/strategies/6D_H17_DAS_LS-american.json';
 import {
   getStrategyData,
   validateStrategyFile,
@@ -14,10 +14,10 @@ import { DEFAULT_RULES, BlackjackRules } from './types';
 const copy = (): StrategyFile => JSON.parse(JSON.stringify(D6_H17_DAS_LS)) as StrategyFile;
 
 describe('validateStrategyFile', () => {
-  it('accepts all 24 charts', () => {
+  it('accepts all 48 charts', () => {
     const charts = import.meta.glob('/src/assets/strategies/*.json', { eager: true, import: 'default' });
     const entries = Object.entries(charts);
-    expect(entries).toHaveLength(24);
+    expect(entries).toHaveLength(48);
     for (const [path, json] of entries) {
       const base = path.split('/').pop()!.replace(/\.json$/, '');
       expect(() => validateStrategyFile(json as StrategyFile, base)).not.toThrow();
@@ -58,28 +58,30 @@ describe('strategy registry', () => {
     const files = Object.keys(import.meta.glob('/src/assets/strategies/*.json'))
       .map((p) => p.split('/').pop()!.replace(/\.json$/, ''))
       .sort();
-    expect(files).toHaveLength(24);
+    expect(files).toHaveLength(48);
     expect(files).toEqual(STRATEGY_CHARTS.map((c) => c.file).sort());
   });
 
   it('file name agrees with meta for every chart', () => {
     const decks: Record<string, [number, number]> = { '1D': [1, 1], '2D': [2, 2], '6D': [4, 8] };
     for (const c of STRATEGY_CHARTS) {
-      const m = /^(1D|2D|6D)_(H17|S17)_(DAS|NDAS)_(LS|NS)$/.exec(c.file);
+      const m = /^(1D|2D|6D)_(H17|S17)_(DAS|NDAS)_(LS|NS)(-american|_ENHC)$/.exec(c.file);
       expect(m, c.file).not.toBeNull();
       expect(c.meta.decks).toEqual(decks[m![1]]);
       expect(c.meta.dealer_stands_on_soft_17).toBe(m![2] === 'S17');
       expect(c.meta.double_after_split_allowed).toBe(m![3] === 'DAS');
       expect(c.meta.surrender_allowed).toBe(m![4] === 'LS');
+      expect(c.meta.peek_style).toBe(m![5] === '_ENHC' ? 'European' : 'American');
     }
   });
 
-  it('selects exactly one chart for all 24 UI rule combinations', () => {
-    expect(UI_RULE_COMBINATIONS).toHaveLength(24);
+  it('selects exactly one chart for all 48 UI rule combinations', () => {
+    expect(UI_RULE_COMBINATIONS).toHaveLength(48);
     const files = new Set<string>();
     for (const rules of UI_RULE_COMBINATIONS) {
       const matches = STRATEGY_CHARTS.filter(
         (c) =>
+          c.meta.peek_style === (rules.peekStyle === 'european' ? 'European' : 'American') &&
           c.meta.decks[0] <= rules.deckCount &&
           rules.deckCount <= c.meta.decks[1] &&
           c.meta.dealer_stands_on_soft_17 === !rules.dealerHitsSoft17 &&
@@ -97,7 +99,7 @@ describe('strategy registry', () => {
       expect(chart.meta.decks[1]).toBeGreaterThanOrEqual(rules.deckCount);
       files.add(chart.file);
     }
-    expect(files.size).toBe(24);
+    expect(files.size).toBe(48);
   });
 
   it('throws on uncovered rules', () => {

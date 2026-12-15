@@ -92,10 +92,19 @@ Clicking **Stop** aborts the `AbortController`. The listener is registered with 
 
 1. **Mark the round start.** `Deck.startRound()` records where the round begins. After the round, if fewer than `floor(penetration × 52)` cards remain, the shoe is complete: `totalShoes` is incremented, the shoe is reset and reshuffled in place, and the counter is reset. A run of N shoes plays exactly N complete shoes and no round of shoe N+1. `playShoes(game, targetShoes, onShoeComplete?)` is the single loop used by the worker task, `runSimulation()`, and the Monte Carlo test; `getCompletedShoes()` is its cheap accessor, and `getStats()` (which copies) is called only for progress and final results. A round-start reshuffle happens only after `loadCards` with a script shorter than the threshold, and no shoe is counted.
 2. **Record the true count.** The floored true count before the deal is stored for the round and counted in `trueCountFrequency`.
-3. **Deal.** Player, dealer, player, dealer. The dealer's first card is the upcard. All four cards are counted immediately, including the hole card.
-4. **Dealer peek.** If the dealer has blackjack, the round ends: a player blackjack pushes and anything else loses.
-5. **Player plays** each hand (see below).
-6. **Dealer plays** only if at least one player hand is neither busted, surrendered, nor a blackjack. The dealer hits below 17, and hits soft 17 when `dealerHitsSoft17` is set.
+3. **Deal and play**, by `peekStyle`. Every card is counted as soon as it's dealt.
+   - **American** (`playAmericanRound`):
+     1. Deal player, dealer, player, dealer. The dealer's first card is the upcard.
+     2. **Dealer peek.** If the dealer has blackjack, the round ends: a player blackjack pushes and anything else loses.
+     3. **Player plays** each hand (see below).
+     4. **Dealer plays** only if at least one player hand is neither busted, surrendered, nor a blackjack.
+   - **European / ENHC** (`playEuropeanRound`):
+     1. Deal player, dealer, player. The dealer has only the upcard; there is no peek.
+     2. **Player plays** each hand (see below).
+     3. If any player hand is not busted, the dealer draws a second card. A dealer blackjack beats every hand except a player blackjack (push); doubled and split hands lose their full bet, and a surrender is voided and loses the full bet.
+     4. **Dealer plays** on only if the dealer has no blackjack and at least one player hand is neither busted, surrendered, nor a blackjack.
+
+   The dealer hits below 17, and hits soft 17 when `dealerHitsSoft17` is set.
 7. **Settle** each hand (see below) and update statistics.
 
 ### Deck
@@ -126,7 +135,7 @@ Hitting repeats until the hand stands or busts, then the next hand is played.
 
 | Condition | Outcome | Net (× hand bet) |
 | --- | --- | --- |
-| Surrendered | loss | −0.5 |
+| Surrendered | loss | −0.5 (−1 against a dealer blackjack, European only) |
 | Player busts | loss | −1 |
 | Dealer busts | win (or blackjack) | +1 (+1.5 for blackjack) |
 | Player blackjack, dealer doesn't have one | blackjack | +1.5 |
@@ -164,7 +173,7 @@ Basic strategy charts live in `src/assets/strategies/` as JSON:
 - Action codes: `H` hit, `S` stand, `P` split, `Dh`/`Ds` double (otherwise hit/stand), and `Rh`/`Rs`/`Rp` surrender (otherwise hit/stand/split).
 - `meta` selects the chart (decks range and the three booleans) and sets the display name; `legend` is informational.
 
-There are 24 charts, named `<1D|2D|6D>_<H17|S17>_<DAS|NDAS>_<LS|NS>.json`. The prefix sets `meta.decks`:
+There are 48 charts, named `<1D|2D|6D>_<H17|S17>_<DAS|NDAS>_<LS|NS><-american|_ENHC>.json`. The prefix sets `meta.decks`:
 
 | Prefix | `meta.decks` |
 | --- | --- |
@@ -172,15 +181,15 @@ There are 24 charts, named `<1D|2D|6D>_<H17|S17>_<DAS|NDAS>_<LS|NS>.json`. The p
 | `2D` | `[2, 2]` |
 | `6D` | `[4, 8]` (4-8 decks) |
 
-`meta.dealer_stands_on_soft_17` is true iff `S17`, `meta.double_after_split_allowed` iff `DAS`, `meta.surrender_allowed` iff `LS`. A test checks every file name agrees with its `meta` and that every file in the folder is registered.
+`meta.dealer_stands_on_soft_17` is true iff `S17`, `meta.double_after_split_allowed` iff `DAS`, `meta.surrender_allowed` iff `LS`, `meta.peek_style` is `American` for `-american` and `European` for `_ENHC`. A test checks every file name agrees with its `meta` and that every file in the folder is registered.
 
 ### Loading
 
-1. `strategy-registry.ts` imports all 24 charts at build time. Codes are kept verbatim (`H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp`).
+1. `strategy-registry.ts` imports all 48 charts at build time. Codes are kept verbatim (`H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp`).
 2. `validateStrategyFile(file, label)` checks every chart when the module loads. Hard rows 5–21, soft rows 13–21, and pair rows 2–10 and `A` must be present, and every row must have all ten upcards 2–10 and `A`. Hard and soft cells allow only `H`, `S`, `Dh`, `Ds`, `Rh`, `Rs`. Pair cells allow `H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp`. A defect throws an `Error` naming the chart, section, row, and upcard.
 3. After validation, always-hit rows are added for hard 4 and soft 12, the hands (2,2 and A,A) that cannot be split.
-4. `selectChart(rules)` picks a chart by `meta`, never by file name: `meta.decks[0] <= deckCount <= meta.decks[1]`, `meta.dealer_stands_on_soft_17 === !dealerHitsSoft17`, `meta.double_after_split_allowed === doubleAfterSplit`, `meta.surrender_allowed === lateSurrender`. Zero matches throws `No strategy chart for ...`; more than one throws `Multiple strategy charts for ...`. There is no fallback. `getStrategyData(rules)` returns the selected chart's data. The display name is `Basic Strategy - <summary>` and the summary (`<decks>, <H17|S17>, <DAS|NDAS>, <LS|NS>`) comes from `meta`.
-5. At module load, every UI rule combination (`UI_RULE_COMBINATIONS`: 1, 2 and 6 decks x H17/S17 x DAS on/off x late surrender on/off = 24) is passed to `selectChart`. A gap or overlap throws at import.
+4. `selectChart(rules)` picks a chart by `meta`, never by file name: `meta.peek_style` matches `peekStyle` (`American`/`European`), `meta.decks[0] <= deckCount <= meta.decks[1]`, `meta.dealer_stands_on_soft_17 === !dealerHitsSoft17`, `meta.double_after_split_allowed === doubleAfterSplit`, `meta.surrender_allowed === lateSurrender`. Zero matches throws `No strategy chart for ...`; more than one throws `Multiple strategy charts for ...`. There is no fallback. `getStrategyData(rules)` returns the selected chart's data. The display name is `Basic Strategy - <summary>` and the summary (`<decks>, <H17|S17>, <DAS|NDAS>, <LS|NS>`, plus `, ENHC` for European charts) comes from `meta`.
+5. At module load, every UI rule combination (`UI_RULE_COMBINATIONS`: American/European x 1, 2 and 6 decks x H17/S17 x DAS on/off x late surrender on/off = 48) is passed to `selectChart`. A gap or overlap throws at import.
 6. `StrategyManager.getStrategy` caches one strategy per key `<deckCount>d-<h17|s17>-<das|ndas>-<ls|ns>` (for example `6d-h17-das-ns`). Load errors propagate to the caller.
 
 `doubleAfterSplit` also controls whether doubling after a split is allowed in play.
