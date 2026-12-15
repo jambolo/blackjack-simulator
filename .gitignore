@@ -25,13 +25,5 @@ dist-ssr
 *.sw?
 
 .env
-**/agent-eval-report*
-packages
-pids
-.file-manifest
-.devcontainer/
-
-.spark-workbench-id
-
 # LLM configuration files
 .claude/

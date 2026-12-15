@@ -1,0 +1,134 @@
+# Development Guide
+
+This guide is for contributors. For what the app does, see [README.md](README.md). For how the simulator works internally, see [docs/DESIGN.md](docs/DESIGN.md).
+
+## Prerequisites
+
+- Node.js (a current LTS release)
+- pnpm 10 (pinned in `package.json` via `packageManager`; `corepack enable` will pick it up)
+
+Use pnpm, not npm or yarn. The lockfile is `pnpm-lock.yaml`.
+
+## Building
+
+| Command | What it does |
+| --- | --- |
+| `pnpm install` | Install dependencies |
+| `pnpm run dev` | Start the Vite dev server at <http://localhost:5173> with hot reload |
+| `pnpm run build` | Production build into `dist/` |
+| `pnpm run preview` | Serve `dist/` locally |
+| `pnpm run lint` | Run ESLint |
+| `pnpm run optimize` | Pre-bundle dependencies (`vite optimize`) |
+
+`pnpm run build` runs `tsc -b --noCheck` and then `vite build`. Because of `--noCheck`, **the build does not type-check**. Check types with:
+
+```bash
+pnpm exec tsc --noEmit
+```
+
+The build warns about large chunks. This is expected (MUI and Recharts) and not an error.
+
+## Testing
+
+There is no automated test suite yet. Before opening a PR:
+
+1. `pnpm run lint` passes.
+2. `pnpm exec tsc --noEmit` reports no new errors. It currently fails with errors left over from the MUI 9 and react-error-boundary 6 upgrades (MUI style props such as `fontWeight` passed directly to components, `TextField` `inputProps`, and `FallbackProps.error` now typed `unknown`).
+3. `pnpm run build` succeeds.
+4. Run a simulation in the browser (100,000 shoes, default rules) and check that the house edge lands around 0.4–0.7%. Then change the rules you touched and check that the edge moves in the expected direction.
+
+Unit tests for deterministic logic would be welcome. The best candidates are `HandCalculator`, `DealerLogic.shouldDealerHit`, `BlackjackGame.calculateResults`, `HiLoCounter`, and strategy lookups. A test runner would need to be added (Vitest fits the existing Vite setup).
+
+### Debugging the simulation
+
+- `BlackjackGame.playHand()` plays one round and returns a `GameResult`. It can be driven directly from a script or test.
+- `HiLoCounter.getState()` returns the running count, cards dealt, decks remaining, and true count.
+- Code inside a worker logs to the worker's console. In Chrome DevTools, pick the worker from the console's context dropdown.
+- To debug on the main thread, call `runSimulation()` from `src/lib/simulator.ts` instead of `runSimulationMultiThreaded()`.
+
+## Deploying
+
+The app is a static site. `pnpm run build` writes everything to `dist/`; upload it to any static host (GitHub Pages, Netlify, S3, and so on). No CI or deployment pipeline is configured in this repo.
+
+- `vite.config.ts` doesn't set `base`, so the build expects to be served from the domain root. To serve from a subpath (for example GitHub Pages at `/blackjack-simulator/`), set `base` in `vite.config.ts`.
+- Workers are emitted as separate module chunks. The host must serve `.js` files with a JavaScript MIME type.
+
+Dependabot (`.github/dependabot.yml`) opens daily npm update PRs.
+
+## Architecture
+
+```text
+src/
+├── main.tsx                 React root, MUI theme, error boundary
+├── App.tsx                  Top-level state and simulation control
+├── theme.ts                 MUI theme
+├── components/              UI components (MUI)
+├── hooks/use-local-storage.ts
+├── lib/                     Simulation core (no React)
+│   ├── types.ts             Rules, stats, and card types; defaults
+│   ├── blackjack-engine.ts  Deck and HandCalculator
+│   ├── dealer-logic.ts      Dealer play
+│   ├── player-logic.ts      Player play (strategy lookups)
+│   ├── card-counter.ts      Hi-Lo counter
+│   ├── simulator.ts         BlackjackGame (one round at a time) and single-threaded runner
+│   ├── simulation-worker.ts Web Worker entry point
+│   ├── multi-threaded-simulator.ts  Worker pool and stats merging
+│   ├── strategy-loader.ts   Strategy lookup tables and cache
+│   └── strategy-registry.ts Imports strategy JSON and selects by rules
+└── assets/strategies/       Basic strategy charts (JSON)
+```
+
+There are three layers:
+
+1. **Simulation core** (`src/lib/`): plain TypeScript that plays blackjack and accumulates statistics. It must not import React or touch the DOM, because it runs inside Web Workers.
+2. **Worker orchestration** (`multi-threaded-simulator.ts`, `simulation-worker.ts`): splits a run across up to 8 workers and merges their results.
+3. **UI** (`App.tsx`, `src/components/`): collects rules and the shoe count, starts and stops runs, and displays results.
+
+[docs/DESIGN.md](docs/DESIGN.md) covers the game loop, statistics, and data flow in detail.
+
+## Conventions
+
+### Code
+
+- TypeScript throughout. Import across directories with the `@/` alias (for example `@/lib/types`); modules within `src/lib/` import each other with relative paths.
+- React function components with named exports (`export function RuleConfiguration`). `App` is the only default export.
+- Style with MUI components and the `sx` prop. There is no Tailwind or CSS-in-JS beyond Emotion (used by MUI). Global CSS is limited to `src/index.css` and `src/main.css`.
+- Icons come from `@mui/icons-material` or `@phosphor-icons/react`.
+- Charts use Recharts. Load heavy chart components with `React.lazy` (see `SimulationResults`).
+- Keep `src/lib/` free of UI dependencies.
+- Put types shared between the core and the UI in `src/lib/types.ts`.
+- `playHand()` runs hundreds of millions of times in a long run. Avoid allocations and expensive work in the per-hand path.
+
+### Statistics
+
+- `netWinnings` is measured in initial-bet units.
+- `totalHands` counts rounds, not split hands. Win/loss/push counts are per hand, including split hands.
+- Win rate excludes pushes.
+
+### Git and pull requests
+
+- Branch from `main` and keep PRs small and focused.
+- Describe what changed and how you validated it, including simulation results if you changed game logic.
+- Don't commit `dist/` or `node_modules/`.
+
+## Common tasks
+
+### Add a rule option
+
+1. Add the field to `BlackjackRules` and `DEFAULT_RULES` in `src/lib/types.ts`. If it constrains penetration, update `VALID_PENETRATIONS`.
+2. Add a control in `src/components/RuleConfiguration.tsx`.
+3. Implement it in `DealerLogic`, `PlayerLogic`, or `BlackjackGame.calculateResults`.
+4. If the rule changes basic strategy, add matching strategy files (next section) and extend the key in `getStrategyData()` and `StrategyManager.getCacheKey()`.
+
+Saved rules in users' localStorage won't have the new field. Handle `undefined` or merge with `DEFAULT_RULES`.
+
+### Add a strategy
+
+1. Add a JSON chart to `src/assets/strategies/` in the format described in [docs/DESIGN.md](docs/DESIGN.md#strategy-files).
+2. Import it in `src/lib/strategy-registry.ts` and add it to `STRATEGY_REGISTRY` under its key.
+3. Make sure `getStrategyData()` and `StrategyManager.getCacheKey()` can produce that key from the rules.
+4. Select matching rules in the UI and check that **Active Strategy** shows it.
+
+### Change the betting spread
+
+The spread is defined in `calculateBetSize()` in two places that must stay in sync: `src/lib/multi-threaded-simulator.ts` (bet size shown in the table) and `BlackjackGame.calculateBetSize()` in `src/lib/simulator.ts` (bet size used to compute returns). Also update the description in `src/components/BettingReturns.tsx`. `src/lib/utils.ts` contains an unused third copy.

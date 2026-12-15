@@ -2,8 +2,6 @@ import react from "@vitejs/plugin-react-swc";
 import { defineConfig } from "vite";
 import { resolve } from 'path'
 
-const projectRoot = process.env.PROJECT_ROOT || import.meta.dirname
-
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -11,7 +9,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': resolve(projectRoot, 'src')
+      '@': resolve(import.meta.dirname, 'src')
     }
   },
 });
