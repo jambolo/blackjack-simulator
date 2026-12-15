@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest';
-import { BlackjackGame } from './simulator';
+import { describe, it, expect, vi } from 'vitest';
+import { BlackjackGame, playShoes, runSimulation } from './simulator';
 import { Deck } from './blackjack-engine';
 import { createSeededRng } from './rng';
 import { DEFAULT_RULES } from './types';
-import type { Hand } from './types';
+import type { Hand, Card, BlackjackRules } from './types';
+import type { HiLoCounter } from './card-counter';
 
 function hand(total: number, opts: Partial<Hand> = {}): Hand {
   return {
@@ -170,5 +171,69 @@ describe('split blackjacks (SIM-01)', () => {
     expect(r.results).toEqual(['win', 'win']);
     expect(r.netWin).toBe(2);
     expect(r.playerHands.every((h) => !h.isBlackjack)).toBe(true);
+  });
+});
+
+describe('shoe counting and runSimulation', () => {
+  it('playShoes(1) plays exactly one complete shoe', () => {
+    const deck = new Deck(6, createSeededRng(7));
+    const game = new BlackjackGame(DEFAULT_RULES, { deck });
+    game.initialize();
+    playShoes(game, 1);
+    expect(game.getCompletedShoes()).toBe(1);
+    expect(game.getStats().totalShoes).toBe(1);
+    const hands = game.getStats().totalHands;
+    expect(hands).toBeGreaterThanOrEqual(30);
+    expect(hands).toBeLessThanOrEqual(60);
+    expect(deck.getRemainingCards()).toBe(312);
+  });
+
+  it('playShoes calls the callback once per completed shoe', () => {
+    const deck = new Deck(6, createSeededRng(7));
+    const game = new BlackjackGame(DEFAULT_RULES, { deck });
+    game.initialize();
+    const cb = vi.fn();
+    playShoes(game, 3, cb);
+    expect(cb.mock.calls).toEqual([[1], [2], [3]]);
+    expect(game.getStats().totalShoes).toBe(3);
+  });
+
+  it('keeps the counter consistent across a mid-round reshuffle', () => {
+    const rules = { ...DEFAULT_RULES, deckCount: 1, penetration: 0 } as unknown as BlackjackRules;
+    const c = (rank: string, value: number): Card => ({ suit: 'hearts', rank, value }) as Card;
+    const deck = new Deck(1, createSeededRng(9));
+    deck.loadCards([c('10', 10), c('2', 2), c('2', 2), c('5', 5)]);
+    const game = new BlackjackGame(rules, { deck });
+    game.initialize();
+    const result = game.playHand();
+    const cards = [...result.playerHands.flatMap((h) => h.cards), ...result.dealerHand.cards];
+    const state = (game as unknown as { cardCounter: HiLoCounter }).cardCounter.getState();
+    const hiLo = (card: Card) =>
+      card.value >= 10 || card.rank === 'A' ? -1 : card.value <= 6 && card.value >= 2 ? 1 : 0;
+    expect(state.cardsDealt).toBe(cards.length);
+    expect(state.runningCount).toBe(cards.reduce((a, k) => a + hiLo(k), 0));
+  });
+
+  it('runSimulation rejects when already aborted', async () => {
+    const c = new AbortController();
+    c.abort();
+    await expect(runSimulation(DEFAULT_RULES, 5, undefined, c.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+  });
+
+  it('runSimulation resolves with final progress 100', async () => {
+    const onProgress = vi.fn();
+    const stats = await runSimulation(DEFAULT_RULES, 2, onProgress);
+    expect(stats.totalShoes).toBe(2);
+    expect(onProgress.mock.calls[onProgress.mock.calls.length - 1][0]).toBe(100);
+  });
+
+  it('runSimulation aborts from a progress callback', async () => {
+    const controller = new AbortController();
+    const cb = vi.fn(() => controller.abort());
+    await expect(runSimulation(DEFAULT_RULES, 1000, cb, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
   });
 });

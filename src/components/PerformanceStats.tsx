@@ -6,14 +6,15 @@ interface PerformanceStatsProps {
   endTime?: number;
   totalHands: number;
   isMultiThreaded: boolean;
+  workerCount: number;
 }
 
-export function PerformanceStats({ startTime, endTime, totalHands, isMultiThreaded }: PerformanceStatsProps) {
+export function PerformanceStats({ startTime, endTime, totalHands, isMultiThreaded, workerCount }: PerformanceStatsProps) {
   if (!startTime || !endTime) return null;
 
   const durationSeconds = (endTime - startTime) / 1000;
   const handsPerSecond = totalHands / durationSeconds;
-  const estimatedSpeedup = isMultiThreaded ? navigator.hardwareConcurrency || 4 : 1;
+  const displayedWorkers = isMultiThreaded ? workerCount : 1;
 
   return (
     <Card variant="outlined" sx={{ background: "linear-gradient(90deg, rgba(31,122,77,0.08) 0%, rgba(184,138,42,0.12) 100%)" }}>
@@ -53,10 +54,10 @@ export function PerformanceStats({ startTime, endTime, totalHands, isMultiThread
           <Box sx={{ textAlign: "center" }}>
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 0.75, mb: 0.5 }}>
               <Cpu size={16} />
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>CPU Cores</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>Workers</Typography>
             </Box>
             <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
-            {estimatedSpeedup}
+            {displayedWorkers}
             </Typography>
           </Box>
         </Box>

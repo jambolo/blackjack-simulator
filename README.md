@@ -2,7 +2,7 @@
 
 A browser-based Monte Carlo simulator for blackjack. Pick a set of casino rules, run anywhere from one to 100 million shoes of perfect basic-strategy play, and see the resulting house edge, hand outcomes, and how returns change with the Hi-Lo true count.
 
-Everything runs locally in your browser. Simulations are spread across your CPU cores with Web Workers, so a 100,000-shoe run typically finishes in seconds.
+Everything runs locally in your browser. Simulations are spread across up to 8 Web Workers, so a 100,000-shoe run typically finishes in seconds.
 
 ## What it does
 
@@ -58,7 +58,7 @@ Click **Start Simulation**. A progress bar tracks the run; click **Stop** to can
 
 When the run finishes, you'll see:
 
-- **Performance Metrics**: run time, hands per second, and CPU cores used.
+- **Performance Metrics**: run time, hands per second, and number of workers used.
 - **Simulation Results**, in four tabs:
   - **Overview**: house edge, net winnings, win rate, and average win per hand. House edge is the player's average loss per round as a percentage of the initial bet.
   - **Hand Outcomes**: wins, losses, pushes, and blackjacks.

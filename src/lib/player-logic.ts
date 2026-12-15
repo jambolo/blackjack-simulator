@@ -132,9 +132,6 @@ export class PlayerLogic {
    * Performs a split operation on the given hand
    */
   private performSplit(hand: Hand, deck: Deck, cardCounter: HiLoCounter, hands: Hand[]): void {
-    if (!deck.hasEnoughCards(2)) {
-      throw new Error('Not enough cards to complete split operation');
-    }
     const wasAces = hand.cards[0].rank === 'A';
     const secondCard = hand.cards.pop() as Card;
     const newHand = this.createHand([secondCard], hand.bet);
@@ -161,9 +158,6 @@ export class PlayerLogic {
   private performDouble(hand: Hand, deck: Deck, cardCounter: HiLoCounter): void {
     hand.doubled = true;
     hand.bet *= 2;
-    if (!deck.hasEnoughCards(1)) {
-      throw new Error('Not enough cards to complete double operation');
-    }
     const card = deck.deal();
     cardCounter.countCard(card);
     hand.cards.push(card);
@@ -174,9 +168,6 @@ export class PlayerLogic {
    * Performs a hit action
    */
   private performHit(hand: Hand, deck: Deck, cardCounter: HiLoCounter): void {
-    if (!deck.hasEnoughCards(1)) {
-      throw new Error('Not enough cards to complete hit operation');
-    }
     const card = deck.deal();
     cardCounter.countCard(card);
     hand.cards.push(card);

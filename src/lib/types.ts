@@ -86,3 +86,30 @@ export const VALID_PENETRATIONS: Record<BlackjackRules['deckCount'], number[]> =
   2: [0.5, 1],
   6: [0.5, 1, 1.5, 2],
 };
+
+export interface SimulationTask {
+  rules: BlackjackRules;
+  targetShoes: number;
+  workerId: number;
+}
+
+export interface PartialStats {
+  totalHands: number;
+  totalShoes: number;
+  wins: number;
+  losses: number;
+  pushes: number;
+  blackjacks: number;
+  surrenders: number;
+  doubles: number;
+  splits: number;
+  netWinnings: number;
+  trueCountFrequency: Record<number, number>;
+  trueCountStats: Record<number, TrueCountStats>;
+}
+
+export type WorkerMessage =
+  | { type: 'start'; workerId: number; data: { targetShoes: number } }
+  | { type: 'progress'; workerId: number; data: { progress: number; partialStats: PartialStats } }
+  | { type: 'complete'; workerId: number; data: { partialStats: PartialStats } }
+  | { type: 'error'; workerId: number; data: { error: string } };

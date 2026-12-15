@@ -47,7 +47,7 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request: `pnpm insta
 - `new Deck(deckCount, rng)` shuffles with that RNG. The default is `Math.random`.
 - `deck.loadCards(cards)` makes `deal()` return `cards[0]`, `cards[1]`, ... in order.
 - `new BlackjackGame(rules, { rng })` or `new BlackjackGame(rules, { deck })` injects either one.
-- `BlackjackGame.playHand()` reshuffles first when fewer than `Math.floor(penetration * 52)` cards remain. A loaded sequence shorter than that is replaced by a fresh shuffled shoe before the first deal.
+- A shoe is counted and reset after a round that leaves fewer than `Math.floor(penetration * 52)` cards. A loaded script shorter than that is replaced by a fresh shoe before the first deal. A script that runs out mid-round triggers a mid-round reshuffle instead of an error. `playShoes(game, n)` plays exactly n complete shoes.
 
 #### No simulations in component tests
 
@@ -58,7 +58,7 @@ jsdom has no `Worker`. Component tests must never start a simulation: do not cli
 - `BlackjackGame.playHand()` plays one round and returns a `GameResult`. It can be driven directly from a script or test.
 - `HiLoCounter.getState()` returns the running count, cards dealt, decks remaining, and true count.
 - Code inside a worker logs to the worker's console. In Chrome DevTools, pick the worker from the console's context dropdown.
-- To debug on the main thread, call `runSimulation()` from `src/lib/simulator.ts` instead of `runSimulationMultiThreaded()`.
+- To debug on the main thread, call `runSimulation(rules, targetShoes, onProgress?, abortSignal?)` from `src/lib/simulator.ts` instead of `runSimulationMultiThreaded()`.
 
 ## Deploying
 

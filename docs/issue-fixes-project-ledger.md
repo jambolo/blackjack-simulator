@@ -4,7 +4,7 @@
 - project-name: issue-fixes
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 4
+- current-milestone: 5
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -12,8 +12,8 @@
 | 1 | Test harness | done | milestone/1-test-harness (deleted) | 23b7498 | archive tag archive/issue-fixes-m1 |
 | 2 | Type safety and CI | done | milestone/2-type-safety-ci (deleted) | 02f70cb | archive tag archive/issue-fixes-m2 |
 | 3 | Player decision logic | done | milestone/3-player-decisions (deleted) | 91b2b78 | archive tag archive/issue-fixes-m3 |
-| 4 | Run loop and workers | in-progress | milestone/4-run-loop-workers |  |  |
-| 5 | Statistics and betting | pending |  |  |  |
+| 4 | Run loop and workers | done | milestone/4-run-loop-workers (deleted) | 33346af | archive tag archive/issue-fixes-m4 |
+| 5 | Statistics and betting | in-progress | milestone/5-statistics-betting |  |  |
 | 6 | UI behaviour | pending |  |  |  |
 | 7 | Strategy chart coverage | pending |  |  | Precondition: owner supplies 20 chart JSON files before this milestone starts |
 | 8 | Cleanup, strictness and docs | pending |  |  |  |
@@ -35,3 +35,7 @@ m3 | planned | planner: 109088 tokens, 28 tool uses, 427.7s
 m3 | phase 1 done | decomposer: 123283 tokens, 31 tool uses, 415.0s; supervisor: 45294 tokens, 23 tool uses, 412.0s; 8 steps, 0 retries; Monte Carlo H17 0.642% / S17 0.412%, BJ 4.51%
 m3 | evaluated | milestone DoD PASS 7/7
 m3 | merged | squash 91b2b78 on develop; archive/issue-fixes-m3
+m4 | planned | planner: 117660 tokens, 20 tool uses, 442.1s
+m4 | phase 1 done | decomposer: 114549 tokens, 32 tool uses, 388.6s; supervisor: 50255 tokens, 30 tool uses, 493.4s; 9 steps, 0 retries
+m4 | evaluated | milestone DoD PASS 7/7; manual run-behaviour check confirmed by owner 2026-12-14
+m4 | merged | squash 33346af on develop; archive/issue-fixes-m4

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Deck, HandCalculator } from './blackjack-engine';
 import { createSeededRng } from './rng';
 import type { Card } from './types';
@@ -127,10 +127,52 @@ describe('Deck', () => {
     expect(a).toEqual(b);
   });
 
-  it('throws when dealing from an exhausted deck', () => {
-    const deck = new Deck(1);
-    dealAll(deck);
-    expect(() => deck.deal()).toThrow();
+  it('never throws when the shoe runs out', () => {
+    const deck = new Deck(1, createSeededRng(1));
+    deck.startRound();
+    for (let i = 0; i < 52; i++) deck.deal();
+    expect(() => deck.deal()).not.toThrow();
+    expect(deck.deal()).toBeDefined();
+  });
+
+  it('reshuffles discards mid-round and reports in-play cards', () => {
+    const deck = new Deck(1, createSeededRng(2));
+    deck.startRound();
+    const discards = [deck.deal(), deck.deal()];
+    deck.startRound();
+    const inPlay: Card[] = [];
+    for (let i = 0; i < 50; i++) inPlay.push(deck.deal());
+    const listener = vi.fn();
+    deck.onMidRoundReshuffle = listener;
+    const dealt = deck.deal();
+    expect(listener).toHaveBeenCalledTimes(1);
+    const arg = listener.mock.calls[0][0] as Card[];
+    expect(arg).toHaveLength(50);
+    expect(arg).toEqual(inPlay);
+    expect(discards.some((c) => c === dealt)).toBe(true);
+    expect(deck.getRemainingCards()).toBe(1);
+  });
+
+  it('reshuffles the full shoe when a loaded script runs out without discards', () => {
+    const deck = new Deck(1, createSeededRng(3));
+    deck.loadCards(cards('2', '3', '4'));
+    deck.startRound();
+    const dealt = [deck.deal(), deck.deal(), deck.deal()];
+    const listener = vi.fn();
+    deck.onMidRoundReshuffle = listener;
+    expect(() => deck.deal()).not.toThrow();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0][0]).toEqual(dealt);
+  });
+
+  it('deals by index without rebuilding on reset', () => {
+    const deck = new Deck(1, createSeededRng(4));
+    const first: Card[] = [];
+    for (let i = 0; i < 52; i++) first.push(deck.deal());
+    deck.reset(1);
+    expect(deck.getRemainingCards()).toBe(52);
+    const set = new Set(first);
+    for (let i = 0; i < 52; i++) expect(set.has(deck.deal())).toBe(true);
   });
 });
 

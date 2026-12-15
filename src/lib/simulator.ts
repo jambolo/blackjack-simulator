@@ -20,8 +20,6 @@ export class BlackjackGame {
   private initialized: boolean = false;
   private cardCounter: HiLoCounter;
   private currentHandTrueCount: number = 0;
-  private completedShoes: number = 0;
-  private currentShoeHands: number = 0;
 
   constructor(rules: BlackjackRules, options: BlackjackGameOptions = {}) {
     this.rules = rules;
@@ -30,10 +28,10 @@ export class BlackjackGame {
     this.playerLogic = new PlayerLogic(rules, this.stats);
     this.dealerLogic = new DealerLogic(rules);
     this.cardCounter = new HiLoCounter(rules.deckCount);
-    this.completedShoes = 0;
-    this.currentShoeHands = 0;
-    
-    this.stats.totalShoes = 1;
+    this.deck.onMidRoundReshuffle = (inPlay) => {
+      this.cardCounter.reset(rules.deckCount);
+      this.cardCounter.countCards([...inPlay]);
+    };
   }
 
   /**
@@ -147,10 +145,10 @@ export class BlackjackGame {
   playHand(): GameResult {
 
     if (this.deck.needsNewShoe(this.rules.penetration, this.rules.deckCount)) {
-      this.stats.totalShoes++;
       this.deck.reset(this.rules.deckCount);
       this.cardCounter.reset(this.rules.deckCount);
     }
+    this.deck.startRound();
 
     const trueCountAtStart = this.cardCounter.getTrueCountInteger();
     this.currentHandTrueCount = trueCountAtStart;
@@ -174,6 +172,7 @@ export class BlackjackGame {
     if (this.dealerLogic.hasBlackjack(dealerHand)) {
       const result = this.calculateResults([playerHand], dealerHand);
       this.updateStats(result);
+      this.finishShoeIfNeeded();
       return result;
     }
 
@@ -194,7 +193,16 @@ export class BlackjackGame {
 
     const result = this.calculateResults(finalPlayerHands, dealerHand);
     this.updateStats(result);
+    this.finishShoeIfNeeded();
     return result;
+  }
+
+  private finishShoeIfNeeded(): void {
+    if (this.deck.needsNewShoe(this.rules.penetration, this.rules.deckCount)) {
+      this.stats.totalShoes++;
+      this.deck.reset(this.rules.deckCount);
+      this.cardCounter.reset(this.rules.deckCount);
+    }
   }
 
   private initializeTrueCountStats(trueCount: number): void {
@@ -280,43 +288,49 @@ export class BlackjackGame {
     return { ...this.stats };
   }
 
-  resetStats(): void {
-    this.stats = this.initializeStats();
+  getCompletedShoes(): number {
+    return this.stats.totalShoes;
+  }
+}
+
+export function playShoes(
+  game: BlackjackGame,
+  targetShoes: number,
+  onShoeComplete?: (completedShoes: number) => void
+): void {
+  while (game.getCompletedShoes() < targetShoes) {
+    const before = game.getCompletedShoes();
+    game.playHand();
+    if (game.getCompletedShoes() !== before) {
+      onShoeComplete?.(game.getCompletedShoes());
+    }
   }
 }
 
 export async function runSimulation(
-  rules: BlackjackRules, 
+  rules: BlackjackRules,
   targetShoes: number = 1000,
-  onProgress?: (progress: number, stats: SimulationStats) => void
+  onProgress?: (progress: number, stats: SimulationStats) => void,
+  abortSignal?: AbortSignal
 ): Promise<SimulationStats> {
+  const abortError = () => new DOMException('Simulation aborted', 'AbortError');
+  if (abortSignal?.aborted) throw abortError();
+
   const game = new BlackjackGame(rules);
-  
   game.initialize();
-  
-  let progressUpdateCounter = 0;
-  const progressUpdateInterval = Math.max(1, Math.floor(targetShoes / 100));
-  
-  while (game.getStats().totalShoes < targetShoes) {
-    game.playHand();
-    const currentStats = game.getStats();
-    if (currentStats.totalShoes - progressUpdateCounter >= progressUpdateInterval) {
-      const progress = Math.min((currentStats.totalShoes / targetShoes) * 100, 99);
-      if (onProgress) {
-        onProgress(progress, currentStats);
-      }
-      progressUpdateCounter = currentStats.totalShoes;
-    }
+
+  const BATCH = 200;
+  let done = 0;
+  while (done < targetShoes) {
+    if (abortSignal?.aborted) throw abortError();
+    playShoes(game, Math.min(done + BATCH, targetShoes));
+    done = game.getCompletedShoes();
+    onProgress?.(Math.min((done / targetShoes) * 100, 99), game.getStats());
+    await new Promise((r) => setTimeout(r, 0));
   }
-  
+
   const finalStats = game.getStats();
-  
-  const variance = Math.abs(finalStats.netWinnings) / Math.sqrt(finalStats.totalHands);
-  finalStats.standardDeviation = variance;
-  
-  if (onProgress) {
-    onProgress(100, finalStats);
-  }
-  
+  finalStats.standardDeviation = Math.abs(finalStats.netWinnings) / Math.sqrt(finalStats.totalHands);
+  onProgress?.(100, finalStats);
   return finalStats;
 }

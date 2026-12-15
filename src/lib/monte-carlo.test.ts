@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BlackjackGame } from './simulator';
+import { BlackjackGame, playShoes } from './simulator';
 import { createSeededRng } from './rng';
 import type { BlackjackRules } from './types';
 
@@ -15,7 +15,7 @@ function simulate(dealerHitsSoft17: boolean) {
   };
   const game = new BlackjackGame(rules, { rng: createSeededRng(12345) });
   game.initialize();
-  while (game.getStats().totalShoes <= 200000) game.playHand();
+  playShoes(game, 200000);
   const stats = game.getStats();
   return {
     edge: stats.houseEdge,

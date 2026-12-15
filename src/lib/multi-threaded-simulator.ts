@@ -1,5 +1,5 @@
-import { BlackjackRules, SimulationStats, TrueCountStats } from './types';
-import { WorkerMessage, SimulationTask, PartialStats } from './simulation-worker';
+import type { BlackjackRules, SimulationStats, TrueCountStats, WorkerMessage, SimulationTask, PartialStats } from './types';
+import { runSimulation } from './simulator';
 
 function calculateBetSize(trueCount: number): number {
   if (trueCount <= -3) {
@@ -13,186 +13,78 @@ function calculateBetSize(trueCount: number): number {
   }
 }
 
-export class MultiThreadedSimulator {
-  private workers: Worker[] = [];
-  private activeWorkers = 0;
-  private completedWorkers = 0;
-  private combinedStats: PartialStats | null = null;
-  private onProgressCallback?: (progress: number, stats: SimulationStats) => void;
-  private abortController?: AbortController;
-  private workerProgress: number[] = [];
+function abortError(): DOMException {
+  return new DOMException('Simulation aborted', 'AbortError');
+}
 
-  constructor(private workerCount: number = Math.min(navigator.hardwareConcurrency || 4, 8)) {
-    // Limit to reasonable number of workers and ensure minimum of 1
-    this.workerCount = Math.max(1, this.workerCount);
+function isValidTargetShoes(targetShoes: number): boolean {
+  return Number.isInteger(targetShoes) && targetShoes >= 1;
+}
+
+function invalidTargetShoes(targetShoes: number): RangeError {
+  return new RangeError(`targetShoes must be a positive integer, got ${targetShoes}`);
+}
+
+function defaultWorkerCount(): number {
+  return Math.max(1, Math.min(globalThis.navigator?.hardwareConcurrency || 4, 8));
+}
+
+export function isMultiThreadedSupported(): boolean {
+  return typeof Worker !== 'undefined';
+}
+
+export function getEffectiveWorkerCount(targetShoes: number): number {
+  if (!isMultiThreadedSupported()) {
+    return 1;
   }
-
-  async runSimulation(
-    rules: BlackjackRules,
-    targetShoes: number,
-    onProgress?: (progress: number, stats: SimulationStats) => void,
-    abortSignal?: AbortSignal
-  ): Promise<SimulationStats> {
-    this.onProgressCallback = onProgress;
-    this.abortController = new AbortController();
-    
-    // Set up abort handling
-    if (abortSignal) {
-      abortSignal.addEventListener('abort', () => {
-        this.abort();
-      });
-    }
-
-    return new Promise((resolve, reject) => {
-      this.completedWorkers = 0;
-      this.activeWorkers = 0;
-      this.combinedStats = null;
-      
-      const effectiveWorkerCount = Math.min(this.workerCount, targetShoes);
-      this.workerProgress = new Array(effectiveWorkerCount).fill(0);
-
-      // Calculate shoes per worker, ensuring minimum of 1 shoe per worker
-      // If targetShoes < workerCount, reduce worker count to match
-      const shoesPerWorker = Math.floor(targetShoes / effectiveWorkerCount);
-      const remainderShoes = targetShoes % effectiveWorkerCount;
-
-      // Create workers
-      for (let i = 0; i < effectiveWorkerCount; i++) {
-        const worker = new Worker(
-          new URL('./simulation-worker.ts', import.meta.url),
-          { type: 'module' }
-        );
-
-        this.workers.push(worker);
-
-        worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
-          if (this.abortController?.signal.aborted) {
-            return;
-          }
-
-          const { type, workerId, data } = e.data;
-
-          switch (type) {
-            case 'start':
-              this.activeWorkers++;
-              break;
-
-            case 'progress':
-              this.handleProgress(data.progress, data.partialStats, workerId);
-              break;
-
-            case 'complete':
-              this.handleWorkerComplete(data.partialStats, workerId);
-              if (this.completedWorkers === effectiveWorkerCount) {
-                this.cleanup();
-                resolve(this.finalizeStats());
-              }
-              break;
-
-            case 'error':
-              this.cleanup();
-              reject(new Error(`Worker ${workerId} error: ${data.error}`));
-              break;
-          }
-        };
-
-        worker.onerror = (error) => {
-          this.cleanup();
-          reject(new Error(`Worker ${i} error: ${error.message}`));
-        };
-
-        const workerShoes = shoesPerWorker + (i < remainderShoes ? 1 : 0);
-        
-        const task: SimulationTask = {
-          rules,
-          targetShoes: workerShoes,
-          workerId: i
-        };
-
-        worker.postMessage(task);
-      }
-    });
+  if (!isValidTargetShoes(targetShoes)) {
+    return defaultWorkerCount();
   }
+  return Math.max(1, Math.min(globalThis.navigator?.hardwareConcurrency || 4, 8, targetShoes));
+}
 
-  private handleProgress(progress: number, partialStats: PartialStats, workerId: number): void {
-    // Update progress for this specific worker
-    this.workerProgress[workerId] = progress;
+function emptyPartialStats(): PartialStats {
+  return {
+    totalHands: 0,
+    totalShoes: 0,
+    wins: 0,
+    losses: 0,
+    pushes: 0,
+    blackjacks: 0,
+    surrenders: 0,
+    doubles: 0,
+    splits: 0,
+    netWinnings: 0,
+    trueCountFrequency: {},
+    trueCountStats: {},
+  };
+}
 
-    // Calculate overall progress (average of all workers)
-    const averageProgress = this.workerProgress.reduce((sum, p) => sum + p, 0) / this.workerProgress.length;
+// Sum snapshots into a fresh accumulator; never mutates the inputs.
+function combineStats(snapshots: PartialStats[]): PartialStats {
+  const combined = emptyPartialStats();
 
-    // Only update progress percentage, do NOT pass stats to avoid accumulation bugs
-    // Stats are only combined when workers complete via handleWorkerComplete
-    if (this.onProgressCallback) {
-      const emptyStats: SimulationStats = {
-        totalHands: 0,
-        totalShoes: 0,
-        wins: 0,
-        losses: 0,
-        pushes: 0,
-        blackjacks: 0,
-        surrenders: 0,
-        doubles: 0,
-        splits: 0,
-        netWinnings: 0,
-        winRate: 0,
-        houseEdge: 0,
-        standardDeviation: 0,
-        trueCountFrequency: {},
-        trueCountStats: {},
-      };
-      this.onProgressCallback(Math.min(averageProgress, 99), emptyStats);
-    }
-  }
+  for (const newStats of snapshots) {
+    combined.totalHands += newStats.totalHands;
+    combined.totalShoes += newStats.totalShoes;
+    combined.wins += newStats.wins;
+    combined.losses += newStats.losses;
+    combined.pushes += newStats.pushes;
+    combined.blackjacks += newStats.blackjacks;
+    combined.surrenders += newStats.surrenders;
+    combined.doubles += newStats.doubles;
+    combined.splits += newStats.splits;
+    combined.netWinnings += newStats.netWinnings;
 
-  private handleWorkerComplete(partialStats: PartialStats, workerId: number): void {
-    this.combineStats(partialStats, workerId);
-    this.completedWorkers++;
-    this.activeWorkers--;
-  }
-
-  private combineStats(newStats: PartialStats, workerId: number): void {
-    if (!this.combinedStats) {
-      this.combinedStats = {
-        totalHands: 0,
-        totalShoes: 0,
-        wins: 0,
-        losses: 0,
-        pushes: 0,
-        blackjacks: 0,
-        surrenders: 0,
-        doubles: 0,
-        splits: 0,
-        netWinnings: 0,
-        trueCountFrequency: {},
-        trueCountStats: {},
-      };
-    }
-
-    // Combine basic stats
-    this.combinedStats.totalHands += newStats.totalHands;
-    this.combinedStats.totalShoes += newStats.totalShoes;
-    this.combinedStats.wins += newStats.wins;
-    this.combinedStats.losses += newStats.losses;
-    this.combinedStats.pushes += newStats.pushes;
-    this.combinedStats.blackjacks += newStats.blackjacks;
-    this.combinedStats.surrenders += newStats.surrenders;
-    this.combinedStats.doubles += newStats.doubles;
-    this.combinedStats.splits += newStats.splits;
-    this.combinedStats.netWinnings += newStats.netWinnings;
-
-    // Combine true count frequency
     for (const [count, frequency] of Object.entries(newStats.trueCountFrequency)) {
       const countNum = parseInt(count);
-      this.combinedStats.trueCountFrequency[countNum] = 
-        (this.combinedStats.trueCountFrequency[countNum] || 0) + frequency;
+      combined.trueCountFrequency[countNum] = (combined.trueCountFrequency[countNum] || 0) + frequency;
     }
 
-    // Combine true count stats
     for (const [count, stats] of Object.entries(newStats.trueCountStats)) {
       const countNum = parseInt(count);
-      if (!this.combinedStats.trueCountStats[countNum]) {
-        this.combinedStats.trueCountStats[countNum] = {
+      if (!combined.trueCountStats[countNum]) {
+        const fresh: TrueCountStats = {
           hands: 0,
           wins: 0,
           losses: 0,
@@ -203,81 +95,164 @@ export class MultiThreadedSimulator {
           betAmount: calculateBetSize(countNum),
           totalReturns: 0,
         };
+        combined.trueCountStats[countNum] = fresh;
       }
 
-      const combined = this.combinedStats.trueCountStats[countNum];
-      combined.hands += stats.hands;
-      combined.wins += stats.wins;
-      combined.losses += stats.losses;
-      combined.pushes += stats.pushes;
-      combined.blackjacks += stats.blackjacks;
-      combined.netWinnings += stats.netWinnings;
-      combined.totalReturns += stats.totalReturns;
+      const target = combined.trueCountStats[countNum];
+      target.hands += stats.hands;
+      target.wins += stats.wins;
+      target.losses += stats.losses;
+      target.pushes += stats.pushes;
+      target.blackjacks += stats.blackjacks;
+      target.netWinnings += stats.netWinnings;
+      target.totalReturns += stats.totalReturns;
 
-      // Recalculate win rate
-      const totalDecisions = combined.wins + combined.losses;
-      combined.winRate = totalDecisions > 0 ? (combined.wins / totalDecisions) * 100 : 0;
+      const totalDecisions = target.wins + target.losses;
+      target.winRate = totalDecisions > 0 ? (target.wins / totalDecisions) * 100 : 0;
     }
   }
 
-  private convertToSimulationStats(partialStats: PartialStats): SimulationStats {
-    const totalDecisions = partialStats.wins + partialStats.losses;
-    const winRate = totalDecisions > 0 ? (partialStats.wins / totalDecisions) * 100 : 0;
-    const houseEdge = partialStats.totalHands > 0 ? 
-      -(partialStats.netWinnings / partialStats.totalHands) * 100 : 0;
+  return combined;
+}
 
-    // Calculate standard deviation (simplified)
-    const standardDeviation = partialStats.totalHands > 0 ? 
-      Math.abs(partialStats.netWinnings) / Math.sqrt(partialStats.totalHands) : 0;
+function toSimulationStats(partialStats: PartialStats): SimulationStats {
+  const totalDecisions = partialStats.wins + partialStats.losses;
+  const winRate = totalDecisions > 0 ? (partialStats.wins / totalDecisions) * 100 : 0;
+  const houseEdge = partialStats.totalHands > 0 ?
+    -(partialStats.netWinnings / partialStats.totalHands) * 100 : 0;
+  const standardDeviation = partialStats.totalHands > 0 ?
+    Math.abs(partialStats.netWinnings) / Math.sqrt(partialStats.totalHands) : 0;
 
-    return {
-      ...partialStats,
-      winRate,
-      houseEdge,
-      standardDeviation,
-    };
+  return {
+    ...partialStats,
+    winRate,
+    houseEdge,
+    standardDeviation,
+  };
+}
+
+export class MultiThreadedSimulator {
+  constructor(private workerCount: number = defaultWorkerCount()) {
+    this.workerCount = Math.max(1, this.workerCount);
   }
 
-  private finalizeStats(): SimulationStats {
-    if (!this.combinedStats) {
-      throw new Error('No stats to finalize');
+  runSimulation(
+    rules: BlackjackRules,
+    targetShoes: number,
+    onProgress?: (progress: number, stats: SimulationStats) => void,
+    abortSignal?: AbortSignal
+  ): Promise<SimulationStats> {
+    if (!isValidTargetShoes(targetShoes)) {
+      return Promise.reject(invalidTargetShoes(targetShoes));
+    }
+    if (abortSignal?.aborted) {
+      return Promise.reject(abortError());
     }
 
-    return this.convertToSimulationStats(this.combinedStats);
-  }
+    const effectiveWorkerCount = Math.min(this.workerCount, targetShoes);
+    const shoesPerWorker = Math.floor(targetShoes / effectiveWorkerCount);
+    const remainderShoes = targetShoes % effectiveWorkerCount;
 
-  private cleanup(): void {
-    this.workers.forEach(worker => {
-      worker.terminate();
+    return new Promise<SimulationStats>((resolve, reject) => {
+      const workers: Worker[] = [];
+      const latestSnapshots = new Map<number, PartialStats>();
+      const completeSnapshots = new Map<number, PartialStats>();
+      const workerProgress: number[] = new Array(effectiveWorkerCount).fill(0);
+      let settled = false;
+
+      const onAbort = () => {
+        settle(() => reject(abortError()));
+      };
+
+      const settle = (action: () => void) => {
+        if (settled) return;
+        settled = true;
+        workers.forEach(w => w.terminate());
+        abortSignal?.removeEventListener('abort', onAbort);
+        action();
+      };
+
+      abortSignal?.addEventListener('abort', onAbort, { once: true });
+
+      const fail = (id: number, message: string) => {
+        settle(() => reject(new Error(`Worker ${id} error: ${message}`)));
+      };
+
+      for (let i = 0; i < effectiveWorkerCount; i++) {
+        const worker = new Worker(
+          new URL('./simulation-worker.ts', import.meta.url),
+          { type: 'module' }
+        );
+        workers.push(worker);
+
+        worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
+          if (settled) return;
+          const msg = e.data;
+
+          switch (msg.type) {
+            case 'start':
+              break;
+
+            case 'progress': {
+              workerProgress[msg.workerId] = msg.data.progress;
+              latestSnapshots.set(msg.workerId, msg.data.partialStats);
+              const average = workerProgress.reduce((sum, p) => sum + p, 0) / workerProgress.length;
+              onProgress?.(
+                Math.min(average, 99),
+                toSimulationStats(combineStats([...latestSnapshots.values()]))
+              );
+              break;
+            }
+
+            case 'complete': {
+              latestSnapshots.set(msg.workerId, msg.data.partialStats);
+              completeSnapshots.set(msg.workerId, msg.data.partialStats);
+              if (completeSnapshots.size === effectiveWorkerCount) {
+                const final = toSimulationStats(combineStats([...completeSnapshots.values()]));
+                settle(() => {
+                  onProgress?.(100, final);
+                  resolve(final);
+                });
+              }
+              break;
+            }
+
+            case 'error':
+              fail(msg.workerId, msg.data.error);
+              break;
+          }
+        };
+
+        worker.onerror = (error: ErrorEvent) => {
+          if (settled) return;
+          fail(i, error.message);
+        };
+
+        const task: SimulationTask = {
+          rules,
+          targetShoes: shoesPerWorker + (i < remainderShoes ? 1 : 0),
+          workerId: i,
+        };
+        worker.postMessage(task);
+      }
     });
-    this.workers = [];
-  }
-
-  abort(): void {
-    this.abortController?.abort();
-    this.cleanup();
   }
 }
 
-// Fallback to single-threaded simulation for compatibility
 export async function runSimulationMultiThreaded(
   rules: BlackjackRules,
   targetShoes: number = 1000,
   onProgress?: (progress: number, stats: SimulationStats) => void,
   abortSignal?: AbortSignal
 ): Promise<SimulationStats> {
-  // Check if Web Workers are supported
-  if (typeof Worker === 'undefined') {
-    // Fallback to original single-threaded simulation
-    const { runSimulation } = await import('./simulator');
-    return runSimulation(rules, targetShoes, onProgress);
+  if (!isValidTargetShoes(targetShoes)) {
+    throw invalidTargetShoes(targetShoes);
   }
-
-  const simulator = new MultiThreadedSimulator();
-  try {
-    return await simulator.runSimulation(rules, targetShoes, onProgress, abortSignal);
-  } catch (error) {
-    const { runSimulation } = await import('./simulator');
-    return runSimulation(rules, targetShoes, onProgress);
+  if (abortSignal?.aborted) {
+    throw abortError();
   }
+  if (!isMultiThreadedSupported()) {
+    return runSimulation(rules, targetShoes, onProgress, abortSignal);
+  }
+  return new MultiThreadedSimulator().runSimulation(rules, targetShoes, onProgress, abortSignal);
 }

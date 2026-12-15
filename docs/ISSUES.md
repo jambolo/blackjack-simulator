@@ -37,22 +37,12 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - `G-ACTION` = SIM-05, SIM-06, SIM-15. One change: stop collapsing chart codes; resolve `Dh/Ds/Rh/Rs/Rp` at decision time with `{canDouble, canSurrender, canSplit}`.
 - `G-ACTION` and `G-HAND` touch the same decision path; plan them as one unit of work.
 - `G-BET` = SIM-09, UI-09, UI-10.
-- `G-RUN` = SIM-07, SIM-17, WRK-01, WRK-02, WRK-03, WRK-05, PERF-01. All touch the run loop and worker protocol.
 - BLD-02 (tests, injectable RNG) should land before or with `G-HAND`/`G-ACTION` so those fixes get regression tests.
 - Every fix that changes behaviour listed in docs must apply DOC-02.
 
 ---
 
 ## SIM: simulation core (`src/lib`)
-
-### SIM-07 Shoe loop is off by one; last shoe of every worker gets one round
-- sev: S2
-- ev: [run] `targetShoes=1` → 0 hands; `=2` → 40 hands, 1 hand in last shoe
-- where: `src/lib/simulator.ts:30`, `:141-145`, `:285`; `src/lib/simulation-worker.ts:55`
-- problem: `totalShoes` starts at 1 and is incremented when a new shoe starts; loops exit when it equals the target, i.e. after one round of the final shoe. Runs with shoes ≤ worker count return zero hands while reporting the requested shoe count. Reported `totalShoes` always overstates completed shoes by one per worker.
-- fix: count completed shoes. Start at 0; increment when `needsNewShoe` fires (the previous shoe is complete); stop when completed shoes equals the target and do not start another. Put the loop in one shared function used by both `runSimulation` and the worker.
-- deps: SIM-17
-- test: `targetShoes=1` (6 decks, penetration 2) plays about 40 rounds and reports `totalShoes === 1`; total rounds scale linearly with shoes for any worker count.
 
 ### SIM-08 "Standard deviation" is not a standard deviation
 - sev: S2
@@ -80,13 +70,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - fix (minimum): compare `rules` with chart `meta` and show a warning chip in `StrategyStatus` and in results/export when they do not match; throw instead of silent fallback when the key is unknown.
 - docs: `README.md:10`, `docs/DESIGN.md:173`, `CLAUDE.md` Gotchas
 
-### SIM-11 Shoe exhaustion mid-round throws
-- sev: S3
-- ev: [read]; [run] no occurrence in about 18M rounds (max 22 cards per round vs 26 minimum available)
-- where: `src/lib/blackjack-engine.ts:38-41`; `src/lib/player-logic.ts:203-205`, `:322-324`, `:335-337`; `src/lib/dealer-logic.ts:22-24`
-- problem: the reshuffle check runs only at round start. A long multi-split round near the cut card at penetration 0.5 can run out of cards and throw, which triggers WRK-01. Probability is very low but non-zero on 100M-shoe runs.
-- fix: when the shoe is empty mid-round, reshuffle the cards not in play (track in-play cards) and reset the counter to match, or draw from a fresh shuffled discard set. Do not throw.
-
 ### SIM-13 True-count rounding is asymmetric
 - sev: S3
 - ev: [run] `Math.round(-0.5) = -0`, `Math.round(-1.5) = -1`, `Math.round(1.5) = 2`
@@ -94,66 +77,9 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - problem: `Math.round` rounds halves toward +∞, so negative bins are shifted relative to positive bins.
 - fix: pick one convention (floor, or round half away from zero), apply it, and document it in `docs/DESIGN.md` "Card counting".
 
-### SIM-14 `resetStats()` detaches `PlayerLogic` and resets `totalShoes` inconsistently
-- sev: S4
-- ev: [read]
-- where: `src/lib/simulator.ts:20-31`, `:268-270`
-- problem: `PlayerLogic` holds a reference to the original stats object; `resetStats()` replaces it, so doubles/splits/surrenders would be written to the stale object. It also sets `totalShoes` to 0 while the constructor sets 1. Currently unused.
-- fix: delete it, or reset fields in place.
-
-### SIM-17 Iteration guard silently truncates a run
-- sev: S4
-- ev: [read]
-- where: `src/lib/simulation-worker.ts:52-60`
-- problem: `maxIterations = targetShoes × 100` breaks out of the loop with no error. Not reachable at current penetrations (max about 71 rounds per shoe), but it would report truncated results as complete.
-- fix: remove after SIM-07, or post an `error` message.
-
 ---
 
 ## WRK: worker orchestration
-
-### WRK-01 Any worker failure re-runs the whole simulation on the main thread
-- sev: S2
-- ev: [read]
-- where: `src/lib/multi-threaded-simulator.ts:276-282`; `src/lib/simulator.ts:273-307`; `src/App.tsx:94-97`
-- problem: the `catch` discards the error and calls `runSimulation`, which is `async` with no `await`: it blocks the UI thread for the entire run, ignores the abort signal and reports only at the end. The original error is never surfaced. `App.tsx` also swallows errors with a bare `catch`.
-- fix: reject with the worker error and show its message in the notice. Keep the single-threaded path only for `typeof Worker === 'undefined'`, and make it yield (chunked batches via `setTimeout`/`await`) and honour `abortSignal`.
-
-### WRK-02 Abort leaves the promise pending
-- sev: S3
-- ev: [read]
-- where: `src/lib/multi-threaded-simulator.ts:39-44`, `:256-259`; `src/App.tsx:44-53`, `:98-101`
-- problem: `abort()` terminates workers but neither resolves nor rejects, so `App`'s `finally` never runs and the closure leaks. The abort listener is never removed. A signal that is already aborted before the call is ignored.
-- fix: reject with an `AbortError` on abort; register the listener with `{ once: true }`; check `abortSignal.aborted` on entry. `App` treats `AbortError` as a normal stop and relies on `finally` for cleanup.
-
-### WRK-03 Live statistics are discarded
-- sev: S3
-- ev: [read]
-- where: `src/lib/multi-threaded-simulator.ts:117-146`; `src/App.tsx:73-80`; `src/components/SimulationProgress.tsx:40-79`
-- problem: `handleProgress` always passes empty stats; `App` ignores stats with `totalHands === 0`. The stats grid in `SimulationProgress` never renders. Workers still structured-clone full stats on every progress message.
-- fix: keep the latest `partialStats` per worker (replace, do not add), sum the latest snapshots, and pass that to the callback. Alternatively remove `partialStats` from progress messages and delete the dead grid.
-
-### WRK-04 Reported core count is not the worker count
-- sev: S3
-- ev: [read]
-- where: `src/App.tsx:142`, `:182`; `src/components/PerformanceStats.tsx:16`; `src/components/SimulationProgress.tsx:85`; actual count at `src/lib/multi-threaded-simulator.ts:25`, `:51`
-- problem: UI shows `navigator.hardwareConcurrency || 4`. Actual workers are `min(hardwareConcurrency || 4, 8, targetShoes)`. `isMultiThreaded` is hard-coded `true` even when the fallback ran.
-- fix: export the effective worker count (or return it with the result) and display that.
-- docs: `README.md:61`
-
-### WRK-05 `targetShoes` is not validated
-- sev: S3
-- ev: [read]
-- where: `src/lib/multi-threaded-simulator.ts:51-60`
-- problem: `targetShoes = 0` creates zero workers and the promise never settles. `NaN` throws `RangeError` in `new Array(NaN)`, which triggers WRK-01. Reachable through corrupted localStorage (UI-07).
-- fix: require a finite integer ≥ 1 at the entry point; reject otherwise.
-
-### WRK-06 Worker protocol is untyped; worker entry module imported for types without `import type`
-- sev: S4
-- ev: [tool] built main chunk contains no worker `onmessage` handler (import is elided today)
-- where: `src/lib/simulation-worker.ts:6-10`; `src/lib/multi-threaded-simulator.ts:2`
-- problem: `data?: any`. The main thread imports types from a module whose top level assigns `self.onmessage`; safety depends on the bundler eliding the import.
-- fix: move `WorkerMessage`, `SimulationTask`, `PartialStats` to `types.ts` as a discriminated union; use `import type`.
 
 ---
 
@@ -276,16 +202,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 
 All `[read]`; `sev: S4`. Measure before and after; do not change behaviour.
 
-### PERF-01 `getStats()` copies the stats object twice per round
-- where: `src/lib/simulator.ts:264-266`; callers `src/lib/simulation-worker.ts:55`, `:64`; `src/lib/simulator.ts:285`, `:287`
-- fix: add a cheap shoe-count accessor for the loop condition; call `getStats()` only when emitting progress.
-- deps: SIM-07
-
-### PERF-02 Shoe is rebuilt from scratch on every shuffle
-- where: `src/lib/blackjack-engine.ts:12-28`, `:42-44`, `:63-67`
-- fix: build the card array once; reshuffle in place and deal with an index; drop `discardPile`.
-- deps: SIM-11 (if discards are reshuffled mid-round, keep enough bookkeeping for that)
-
 ### PERF-03 Derived rates recomputed every round
 - where: `src/lib/simulator.ts:254-261`
 - fix: compute `winRate`, `houseEdge` and per-bin `winRate` when stats are read or finalised.
@@ -293,10 +209,6 @@ All `[read]`; `sev: S4`. Measure before and after; do not change behaviour.
 ### PERF-04 Per-card array allocation in the counter
 - where: `src/lib/card-counter.ts:18-29`
 - fix: derive the Hi-Lo tag from `card.value` (2-6 → +1, 7-9 → 0, 10-11 → −1) or precompute it on the card.
-
-### PERF-05 Progress messages clone full stats that are then discarded
-- where: `src/lib/simulation-worker.ts:68-76`
-- fix: resolved by either branch of WRK-03.
 
 ---
 
@@ -306,9 +218,7 @@ All `[read]`; `sev: S4`. Measure before and after; do not change behaviour.
 - sev: S3
 - ev: [read]
 - where and problem:
-  - `README.md:3` "anywhere from one … shoes": one shoe plays zero rounds (SIM-07).
   - `README.md:10` "Plays every hand with the basic strategy chart that matches the selected rules": false for DAS off and 1/2 decks (SIM-10).
-  - `README.md:61` "CPU cores used": shows hardware concurrency (WRK-04).
   - `README.md:82` export contains "the rules": current rules, not the run's (UI-05).
   - `docs/DESIGN.md:234` lists three result tabs: there are four.
 - fix: correct each line, or fix the referenced issue and re-verify the sentence.

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, Container, Divider, Snackbar, Stack, Typography } from "@mui/material";
 import { RuleConfiguration } from "@/components/RuleConfiguration";
 import { SimulationConfiguration } from "@/components/SimulationConfiguration";
@@ -8,7 +8,7 @@ import { StrategyStatus } from "@/components/StrategyStatus";
 import { PerformanceStats } from "@/components/PerformanceStats";
 import { BettingReturns } from "@/components/BettingReturns";
 import { BlackjackRules, SimulationConfig, SimulationStats, DEFAULT_RULES, DEFAULT_SIMULATION_CONFIG } from "@/lib/types";
-import { runSimulationMultiThreaded } from "@/lib/multi-threaded-simulator";
+import { runSimulationMultiThreaded, getEffectiveWorkerCount, isMultiThreadedSupported } from "@/lib/multi-threaded-simulator";
 import { Play, Square } from "@phosphor-icons/react";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 
@@ -28,6 +28,9 @@ function App() {
   const [currentStats, setCurrentStats] = useState<SimulationStats | null>(null);
   const [finalStats, setFinalStats] = useState<SimulationStats | null>(null);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const [runWorkerCount, setRunWorkerCount] = useState(1);
+  const [runIsMultiThreaded, setRunIsMultiThreaded] = useState(false);
   const [simulationStartTime, setSimulationStartTime] = useState<number | null>(null);
   const [simulationEndTime, setSimulationEndTime] = useState<number | null>(null);
   const [notice, setNotice] = useState<NoticeState>({
@@ -48,6 +51,7 @@ function App() {
       }
       setIsSimulating(false);
       setAbortController(null);
+      abortControllerRef.current = null;
       showNotice("Simulation stopped", "info");
       return;
     }
@@ -61,7 +65,10 @@ function App() {
     setSimulationEndTime(null);
 
     const controller = new AbortController();
+    abortControllerRef.current = controller;
     setAbortController(controller);
+    setRunWorkerCount(getEffectiveWorkerCount(simulationConfig.shoeCount));
+    setRunIsMultiThreaded(isMultiThreadedSupported());
 
     try {
       showNotice("Starting blackjack simulation...", "info");
@@ -91,16 +98,21 @@ function App() {
           "success"
         );
       }
-    } catch {
-      if (!controller.signal.aborted) {
-        showNotice("Simulation failed. Please try again.", "error");
+    } catch (error) {
+      const isAbort = typeof error === "object" && error !== null && (error as { name?: unknown }).name === "AbortError";
+      if (!isAbort) {
+        showNotice(`Simulation failed: ${error instanceof Error ? error.message : String(error)}`, "error");
       }
     } finally {
-      setIsSimulating(false);
-      setAbortController(null);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        setIsSimulating(false);
+        setAbortController(null);
+      }
     }
   };
 
+  const effectiveWorkers = getEffectiveWorkerCount(simulationConfig.shoeCount);
   const simulationComplete = finalStats && !isSimulating;
 
   return (
@@ -139,7 +151,9 @@ function App() {
                     Run {simulationConfig.shoeCount.toLocaleString()} complete shoes using basic strategy
                   </Typography>
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    Multi-threaded simulation using {navigator.hardwareConcurrency || 4} CPU cores
+                    {isMultiThreadedSupported()
+                      ? `Multi-threaded simulation using ${effectiveWorkers} ${effectiveWorkers === 1 ? 'worker' : 'workers'}`
+                      : 'Single-threaded simulation (Web Workers unavailable)'}
                   </Typography>
                 </Box>
                 <Button
@@ -170,6 +184,8 @@ function App() {
               progress={progress}
               isRunning={isSimulating}
               currentStats={currentStats || undefined}
+              workerCount={runWorkerCount}
+              isMultiThreaded={runIsMultiThreaded}
             />
           )}
 
@@ -179,7 +195,8 @@ function App() {
                 startTime={simulationStartTime || undefined}
                 endTime={simulationEndTime || undefined}
                 totalHands={finalStats.totalHands}
-                isMultiThreaded={true}
+                isMultiThreaded={runIsMultiThreaded}
+                workerCount={runWorkerCount}
               />
               <SimulationResults
                 stats={finalStats}

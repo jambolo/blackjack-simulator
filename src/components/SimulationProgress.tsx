@@ -5,9 +5,11 @@ interface SimulationProgressProps {
   progress: number;
   isRunning: boolean;
   currentStats?: SimulationStats;
+  workerCount: number;
+  isMultiThreaded: boolean;
 }
 
-export function SimulationProgress({ progress, isRunning, currentStats }: SimulationProgressProps) {
+export function SimulationProgress({ progress, isRunning, currentStats, workerCount, isMultiThreaded }: SimulationProgressProps) {
   if (!isRunning && !currentStats) return null;
 
   const formatNumber = (num: number) => {
@@ -82,7 +84,9 @@ export function SimulationProgress({ progress, isRunning, currentStats }: Simula
           <Box sx={{ mt: 2, textAlign: "center" }}>
             <Typography variant="body2" sx={{ color: "text.secondary" }}>Running optimal basic strategy simulation...</Typography>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              Multi-threaded processing on {navigator.hardwareConcurrency || 4} CPU cores
+              {isMultiThreaded
+                ? `Multi-threaded processing on ${workerCount} ${workerCount === 1 ? 'worker' : 'workers'}`
+                : 'Single-threaded processing'}
             </Typography>
           </Box>
         )}

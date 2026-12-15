@@ -2,25 +2,35 @@ import { Card, Hand, BlackjackRules } from './types';
 import type { Rng } from './rng';
 
 export class Deck {
+  private readonly built: Card[] = [];
+  private builtCount = 0;
   private cards: Card[] = [];
-  private discardPile: Card[] = [];
+  private next = 0;
+  private roundStart = 0;
+  // In-play cards carried across a mid-round reshuffle (not part of `cards`).
+  private carried: Card[] = [];
+  // Former in-play cards that became discards after a mid-round reshuffle.
+  private extraDiscards: Card[] = [];
   private readonly rng: Rng;
+  onMidRoundReshuffle: ((inPlay: readonly Card[]) => void) | null = null;
 
   constructor(deckCount: number, rng: Rng = Math.random) {
     this.rng = rng;
-    this.initialize(deckCount);
+    this.build(deckCount);
+    this.restoreAll();
     this.shuffle();
   }
 
-  private initialize(deckCount: number): void {
-    this.cards = [];
+  private build(deckCount: number): void {
+    this.built.length = 0;
+    this.builtCount = deckCount;
     const suits: Card['suit'][] = ['hearts', 'diamonds', 'clubs', 'spades'];
     const ranks: Card['rank'][] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
     for (let deck = 0; deck < deckCount; deck++) {
       for (const suit of suits) {
         for (const rank of ranks) {
-          this.cards.push({
+          this.built.push({
             suit,
             rank,
             value: rank === 'A' ? 11 : ['J', 'Q', 'K'].includes(rank) ? 10 : parseInt(rank)
@@ -30,31 +40,74 @@ export class Deck {
     }
   }
 
-  shuffle(): void {
-    // Fisher-Yates shuffle
-    for (let i = this.cards.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rng() * (i + 1));
+  // Puts every built card back in the shoe (undealt) and clears bookkeeping.
+  private restoreAll(): void {
+    this.cards.length = 0;
+    for (const c of this.built) this.cards.push(c);
+    this.next = 0;
+    this.roundStart = 0;
+    this.carried = [];
+    this.extraDiscards = [];
+  }
+
+  // Fisher-Yates over cards[from..end)
+  private shuffleFrom(from: number): void {
+    for (let i = this.cards.length - 1; i > from; i--) {
+      const j = from + Math.floor(this.rng() * (i - from + 1));
       [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
     }
   }
 
-  deal(): Card {
-    if (this.cards.length === 0) {
-      throw new Error('Cannot deal from empty deck - deck should be reset before calling deal()');
+  // Reshuffles the undealt cards in place
+  shuffle(): void {
+    this.shuffleFrom(this.next);
+  }
+
+  // Cards dealt before this call are discards; cards dealt after it are in play.
+  startRound(): void {
+    if (this.carried.length > 0) {
+      for (const c of this.carried) this.extraDiscards.push(c);
+      this.carried = [];
     }
-    const card = this.cards.pop()!;
-    this.discardPile.push(card);
-    return card;
+    this.roundStart = this.next;
+  }
+
+  deal(): Card {
+    if (this.next >= this.cards.length) {
+      this.reshuffleMidRound();
+    }
+    return this.cards[this.next++];
+  }
+
+  private reshuffleMidRound(): void {
+    const inPlay = this.carried.concat(this.cards.slice(this.roundStart, this.next));
+    const hasDiscards = this.roundStart > 0 || this.extraDiscards.length > 0;
+    if (hasDiscards) {
+      const discards = this.cards.slice(0, this.roundStart).concat(this.extraDiscards);
+      this.cards = discards;
+      this.extraDiscards = [];
+      this.carried = inPlay;
+    } else {
+      this.cards = this.built.slice();
+      this.carried = inPlay;
+    }
+    this.next = 0;
+    this.roundStart = 0;
+    this.shuffleFrom(0);
+    this.onMidRoundReshuffle?.(inPlay);
   }
 
   // Replaces undealt cards so deal() returns cards[0], cards[1], ... in order
   loadCards(cards: Card[]): void {
-    this.cards = cards.slice().reverse();
-    this.discardPile = [];
+    this.cards = cards.slice();
+    this.next = 0;
+    this.roundStart = 0;
+    this.carried = [];
+    this.extraDiscards = [];
   }
 
   hasEnoughCards(count: number): boolean {
-    return this.cards.length >= count;
+    return this.cards.length - this.next >= count;
   }
 
   // Returns true if there are not enough cards remaining in the shoe to play a hand.
@@ -62,16 +115,16 @@ export class Deck {
   // Math.floor(penetration * 52). This number is assumed to be less than the total number of decks in a shoe.
   // `totalDecks` is unused and can be removed.
   needsNewShoe(penetration: number, totalDecks: number): boolean {
-    return this.cards.length < Math.floor(penetration * 52);
+    return this.cards.length - this.next < Math.floor(penetration * 52);
   }
 
   getRemainingCards(): number {
-    return this.cards.length;
+    return this.cards.length - this.next;
   }
 
   reset(deckCount: number): void {
-    this.discardPile = [];
-    this.initialize(deckCount);
+    if (deckCount !== this.builtCount) this.build(deckCount);
+    this.restoreAll();
     this.shuffle();
   }
 }

@@ -31,7 +31,7 @@ This document explains how the Blackjack Simulator works: how a run is split acr
                  SimulationStats → result components
 ```
 
-The simulation core in `src/lib/` is plain TypeScript with no UI dependencies, so the same code runs in workers and, as a fallback, on the main thread.
+The simulation core in `src/lib/` is plain TypeScript with no UI dependencies, so the same code runs in workers, and on the main thread only when Web Workers are unavailable.
 
 ## Data model
 
@@ -50,45 +50,47 @@ Defined in `src/lib/types.ts`.
 
 `App.tsx` calls `runSimulationMultiThreaded(rules, shoeCount, onProgress, abortSignal)`.
 
-- If `Worker` is unavailable, it runs `runSimulation()` from `simulator.ts` on the main thread.
-- Otherwise it creates a `MultiThreadedSimulator`. If that rejects (for example, a worker throws), it **re-runs the whole simulation on the main thread**.
+- The shoe count must be an integer of at least 1; otherwise the promise rejects with a `RangeError`.
+- If the signal is already aborted, it rejects with an `AbortError`.
+- If `Worker` is unavailable, it uses `runSimulation()` from `simulator.ts` on the main thread, in batches of 200 shoes. It yields between batches with `setTimeout`, honours the abort signal, and reports progress.
+- Otherwise it creates a `MultiThreadedSimulator`. A worker failure rejects with `Worker <id> error: <message>`; nothing is re-run on the main thread.
 
 ### Splitting the work
 
-`MultiThreadedSimulator` uses `min(navigator.hardwareConcurrency || 4, 8)` workers, reduced further if there are fewer shoes than workers. Shoes are divided evenly; the first `shoeCount % workers` workers get one extra.
+`getEffectiveWorkerCount(shoeCount)` returns `min(navigator.hardwareConcurrency || 4, 8, shoeCount)` (at least 1), or 1 when `Worker` is unavailable (`isMultiThreadedSupported()`). It equals the number of workers created. Shoes are divided evenly; the first `shoeCount % workers` workers get one extra.
 
-Each worker is a module worker created from `simulation-worker.ts`. It receives a `SimulationTask` (`rules`, `targetShoes`, `workerId`) and runs its own `BlackjackGame`. Workers share no state, so there is no locking and results are independent.
+Each worker is a module worker created from `simulation-worker.ts`, which only assigns `self.onmessage` and calls `runWorkerTask(task, post)` from `worker-task.ts` (side-effect free, so testable). The task is a `SimulationTask` (`rules`, `targetShoes`, `workerId`) and runs its own `BlackjackGame` through `playShoes()`. Workers share no state, so there is no locking and results are independent.
 
 Each worker uses `Math.random()` for shuffling. Runs aren't seeded and can't be reproduced exactly.
 
 ### Messages
 
-Workers send `WorkerMessage` objects:
+`SimulationTask`, `PartialStats`, and `WorkerMessage` (a discriminated union on `type`) are defined in `types.ts`; main-thread code imports them with `import type`. `runWorkerTask` posts `WorkerMessage` objects:
 
 | `type` | When | `data` |
 | --- | --- | --- |
 | `start` | Worker begins | `targetShoes` |
-| `progress` | Every 1% of the worker's shoes | `progress`, `partialStats` |
+| `progress` | Every 1% of the worker's shoes, capped at 99 | `progress`, `partialStats` |
 | `complete` | Worker finishes | `partialStats` |
 | `error` | An exception is thrown | `error` message |
 
 ### Progress
 
-On each `progress` message, the simulator records that worker's percentage and reports the average across workers, capped at 99% until all workers finish. Partial stats from progress messages are discarded and the UI receives empty stats, so only the progress bar updates during a run.
+The simulator keeps each worker's latest `partialStats` snapshot (replaced, not added). On each `progress` message it sums the latest snapshots and passes the live stats to the UI with the average progress across workers, capped at 99% until all workers finish.
 
 ### Merging results
 
-When a worker sends `complete`, its `PartialStats` are added to a running total: counters are summed and the true-count maps are merged key by key. When every worker has finished, `finalizeStats()` derives win rate, house edge, and standard deviation from the totals, and the workers are terminated.
+When every worker has sent `complete`, the final snapshots are summed: counters are added and the true-count maps are merged key by key. `finalizeStats()` derives win rate, house edge, and standard deviation from the totals, `onProgress(100, final)` is called, the promise resolves, and the workers are terminated.
 
 ### Cancelling
 
-Clicking **Stop** aborts the `AbortController`. `MultiThreadedSimulator` terminates all workers and ignores any messages still in flight. The promise from `runSimulation()` never settles after an abort; `App.tsx` resets its own state when the user stops the run. The single-threaded fallback can't be cancelled.
+Clicking **Stop** aborts the `AbortController`. The listener is registered with `{ once: true }` and removed when the run settles. `MultiThreadedSimulator` terminates all workers, ignores any messages still in flight, and rejects with a `DOMException` named `AbortError`. The main-thread path also rejects with `AbortError` between batches. `App.tsx` treats `AbortError` as a normal stop, shows other errors as `Simulation failed: <message>`, and resets its state in `finally` only for the current run.
 
 ## Playing a round
 
 `BlackjackGame.playHand()` in `src/lib/simulator.ts` plays one round with a 1-unit initial bet.
 
-1. **Reshuffle if needed.** If fewer than `floor(penetration × 52)` cards remain, the shoe is rebuilt and shuffled, the counter is reset, and `totalShoes` is incremented.
+1. **Mark the round start.** `Deck.startRound()` records where the round begins. After the round, if fewer than `floor(penetration × 52)` cards remain, the shoe is complete: `totalShoes` is incremented, the shoe is reset and reshuffled in place, and the counter is reset. A run of N shoes plays exactly N complete shoes and no round of shoe N+1. `playShoes(game, targetShoes, onShoeComplete?)` is the single loop used by the worker task, `runSimulation()`, and the Monte Carlo test; `getCompletedShoes()` is its cheap accessor, and `getStats()` (which copies) is called only for progress and final results. A round-start reshuffle happens only after `loadCards` with a script shorter than the threshold, and no shoe is counted.
 2. **Record the true count.** The rounded true count before the deal is stored for the round and counted in `trueCountFrequency`.
 3. **Deal.** Player, dealer, player, dealer. The dealer's first card is the upcard. All four cards are counted immediately, including the hole card.
 4. **Dealer peek.** If the dealer has blackjack, the round ends: a player blackjack pushes and anything else loses.
@@ -98,7 +100,7 @@ Clicking **Stop** aborts the `AbortController`. `MultiThreadedSimulator` termina
 
 ### Deck
 
-`Deck` (`blackjack-engine.ts`) builds `deckCount × 52` cards and shuffles them with Fisher–Yates. `deal()` pops from the end. A shoe is never topped up; it's replaced when it drops below the penetration threshold.
+`Deck` (`blackjack-engine.ts`) builds `deckCount × 52` cards once, shuffles them in place (Fisher–Yates), and deals by index. `startRound()` marks the round start. If the shoe runs out mid-round, `deal()` reshuffles the discards (the cards dealt before the round) and keeps dealing; it never throws. Cards in play stay out of the reshuffle, and `onMidRoundReshuffle(inPlay)` lets `BlackjackGame` reset the Hi-Lo counter and recount the in-play cards. With no discards (a short `loadCards` script) the full shoe is reshuffled.
 
 ### Hand values
 
@@ -248,9 +250,9 @@ The betting returns table applies this spread after the fact. Every round is pla
 | --- | --- |
 | `RuleConfiguration` | Rule controls; limits penetration to `VALID_PENETRATIONS` for the deck count |
 | `StrategyStatus` | Shows which chart `getStrategyData()` selects |
-| `SimulationConfiguration` | Shoe count (1 to 100,000,000) |
-| `SimulationProgress` | Progress bar |
-| `PerformanceStats` | Duration, hands per second, cores |
+| `SimulationConfiguration` | Shoe count (1 to 100,000,000); caption `Multi-threaded simulation using N workers` or `Single-threaded simulation (Web Workers unavailable)` |
+| `SimulationProgress` | Progress bar plus live stats (hands, shoes, win rate, net) and `Multi-threaded processing on N workers` or `Single-threaded processing` |
+| `PerformanceStats` | Duration, hands per second, and number of workers (`Workers` tile) |
 | `SimulationResults` | Overview, outcomes, and actions tabs; JSON export |
 | `TrueCountWinRates` | Average win per hand by true count (lazy-loaded Recharts chart; bins with fewer than 10 hands omitted) |
 | `BettingReturns` | Bet size and total returns per true count |
@@ -263,6 +265,3 @@ These are current behaviors that differ from what the UI or a casino would do:
 
 - **Bet size mismatch.** `totalReturns` is computed in the worker with `BlackjackGame.calculateBetSize()`, which bets the true count with no cap. The `betAmount` shown in the table comes from `calculateBetSize()` in `multi-threaded-simulator.ts`, which caps at 8. For true counts of 5 and above, the table shows a bet of 8 but returns are computed with a bet equal to the true count.
 - **"Standard deviation"** is \|net\| ÷ √n, not the standard deviation of per-round results.
-- **Shoe count.** A worker stops as soon as its shoe counter reaches the target, after playing one round of the final shoe. Each worker's last shoe is barely played.
-- **No live statistics.** Progress messages carry partial stats, but they're replaced with empty stats before reaching the UI.
-- **Fallback re-runs everything** on the main thread if any worker fails, which freezes the UI and can't be cancelled.

@@ -8,3 +8,8 @@ it('renders the app heading', () => {
   render(<App />);
   expect(screen.getByText('Blackjack Simulation Tool')).toBeTruthy();
 });
+
+it('shows the single-threaded caption when Web Workers are unavailable', () => {
+  render(<App />);
+  expect(screen.getByText('Single-threaded simulation (Web Workers unavailable)')).toBeTruthy();
+});
