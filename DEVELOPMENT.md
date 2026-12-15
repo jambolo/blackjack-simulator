@@ -84,6 +84,7 @@ src/
 │   ├── dealer-logic.ts      Dealer play
 │   ├── player-logic.ts      Player play (strategy lookups)
 │   ├── card-counter.ts      Hi-Lo counter
+│   ├── betting.ts           Bet spread and betting-returns summary
 │   ├── simulator.ts         BlackjackGame (one round at a time) and single-threaded runner
 │   ├── simulation-worker.ts Web Worker entry point
 │   ├── multi-threaded-simulator.ts  Worker pool and stats merging
@@ -118,6 +119,8 @@ There are three layers:
 - `netWinnings` is measured in initial-bet units.
 - `totalHands` counts rounds, not split hands. Win/loss/push counts are per hand, including split hands.
 - Win rate excludes pushes.
+- Standard deviation is computed from `sumSquaredNetWin` (Σ netWin² per round) and `netWinnings`; it is per round, in units.
+- Derived values (win rate, house edge, standard deviation, house-edge standard error, per-bin win rate and bet) are computed on read by `finalizeStats()` in `src/lib/simulator.ts`, never per round.
 
 ### Git and pull requests
 
@@ -146,4 +149,4 @@ Saved rules in users' localStorage won't have the new field. Handle `undefined` 
 
 ### Change the betting spread
 
-The spread is defined in `calculateBetSize()` in two places that must stay in sync: `src/lib/multi-threaded-simulator.ts` (bet size shown in the table) and `BlackjackGame.calculateBetSize()` in `src/lib/simulator.ts` (bet size used to compute returns). Also update the description in `src/components/BettingReturns.tsx`. `src/lib/utils.ts` contains an unused third copy.
+The spread is defined in one place: `calculateBetSize()` in `src/lib/betting.ts`, used for both the bet size shown in the table and the bet used to compute returns. Also update the legend in `src/components/BettingReturns.tsx`.

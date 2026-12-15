@@ -1,4 +1,5 @@
-import { BlackjackRules, Hand, Card, GameResult, SimulationStats } from './types';
+import { BlackjackRules, Hand, Card, GameResult, SimulationStats, PartialStats, TrueCountStats } from './types';
+import { calculateBetSize } from './betting';
 import { Deck, HandCalculator } from './blackjack-engine';
 import { PlayerLogic } from './player-logic';
 import { DealerLogic } from './dealer-logic';
@@ -11,10 +12,41 @@ export interface BlackjackGameOptions {
   deck?: Deck;
 }
 
+export function finalizeStats(raw: PartialStats): SimulationStats {
+  const n = raw.totalHands;
+  const decisions = raw.wins + raw.losses;
+  const winRate = decisions > 0 ? (raw.wins / decisions) * 100 : 0;
+  const houseEdge = n > 0 ? -(raw.netWinnings / n) * 100 : 0;
+  const standardDeviation =
+    n > 0 ? Math.sqrt(Math.max(0, raw.sumSquaredNetWin / n - (raw.netWinnings / n) ** 2)) : 0;
+  const houseEdgeStandardError = n > 0 ? (standardDeviation / Math.sqrt(n)) * 100 : 0;
+
+  const trueCountStats: Record<number, TrueCountStats> = {};
+  for (const key of Object.keys(raw.trueCountStats)) {
+    const bin = raw.trueCountStats[Number(key)];
+    const binDecisions = bin.wins + bin.losses;
+    trueCountStats[Number(key)] = {
+      ...bin,
+      winRate: binDecisions > 0 ? (bin.wins / binDecisions) * 100 : 0,
+      betAmount: calculateBetSize(Number(key)),
+    };
+  }
+
+  return {
+    ...raw,
+    winRate,
+    houseEdge,
+    standardDeviation,
+    houseEdgeStandardError,
+    trueCountFrequency: { ...raw.trueCountFrequency },
+    trueCountStats,
+  };
+}
+
 export class BlackjackGame {
   private deck: Deck;
   private rules: BlackjackRules;
-  private stats: SimulationStats;
+  private stats: PartialStats;
   private playerLogic: PlayerLogic;
   private dealerLogic: DealerLogic;
   private initialized: boolean = false;
@@ -30,7 +62,7 @@ export class BlackjackGame {
     this.cardCounter = new HiLoCounter(rules.deckCount);
     this.deck.onMidRoundReshuffle = (inPlay) => {
       this.cardCounter.reset(rules.deckCount);
-      this.cardCounter.countCards([...inPlay]);
+      this.cardCounter.countCards(inPlay);
     };
   }
 
@@ -44,7 +76,7 @@ export class BlackjackGame {
     this.initialized = true;
   }
 
-  private initializeStats(): SimulationStats {
+  private initializeStats(): PartialStats {
     return {
       totalHands: 0,
       totalShoes: 0,
@@ -56,9 +88,7 @@ export class BlackjackGame {
       doubles: 0,
       splits: 0,
       netWinnings: 0,
-      winRate: 0,
-      houseEdge: 0,
-      standardDeviation: 0,
+      sumSquaredNetWin: 0,
       trueCountFrequency: {},
       trueCountStats: {},
     };
@@ -164,7 +194,10 @@ export class BlackjackGame {
     const playerCard2 = this.deck.deal();
     const dealerCard2 = this.deck.deal();
 
-    this.cardCounter.countCards([playerCard1, dealerCard1, playerCard2, dealerCard2]);
+    this.cardCounter.countCard(playerCard1);
+    this.cardCounter.countCard(dealerCard1);
+    this.cardCounter.countCard(playerCard2);
+    this.cardCounter.countCard(dealerCard2);
 
     const playerHand = this.createHand([playerCard1, playerCard2]);
     const dealerHand = this.dealerLogic.createHand([dealerCard1, dealerCard2]);
@@ -215,25 +248,16 @@ export class BlackjackGame {
         blackjacks: 0,
         netWinnings: 0,
         winRate: 0,
-        betAmount: this.calculateBetSize(trueCount),
+        betAmount: calculateBetSize(trueCount),
         totalReturns: 0,
       };
-    }
-  }
-
-  private calculateBetSize(trueCount: number): number {
-    if (trueCount <= -3) {
-      return 0;
-    } else if (trueCount === -2 || trueCount === -1 || trueCount === 0) {
-      return 0.5;
-    } else {
-      return trueCount;
     }
   }
 
   private updateStats(result: GameResult): void {
     this.stats.totalHands++;
     this.stats.netWinnings += result.netWin;
+    this.stats.sumSquaredNetWin += result.netWin * result.netWin;
 
     // Initialize true count stats if needed
     this.initializeTrueCountStats(this.currentHandTrueCount);
@@ -244,11 +268,7 @@ export class BlackjackGame {
     tcStats.netWinnings += result.netWin;
     
     // Calculate returns based on bet size
-    const betSize = tcStats.betAmount;
-    if (betSize > 0) {
-      const returnAmount = result.netWin * betSize;
-      tcStats.totalReturns += returnAmount;
-    }
+    tcStats.totalReturns += result.netWin * tcStats.betAmount;
 
     for (let i = 0; i < result.results.length; i++) {
       const outcome = result.results[i];
@@ -273,19 +293,10 @@ export class BlackjackGame {
           break;
       }
     }
-
-    // Update overall derived statistics
-    const totalDecisions = this.stats.wins + this.stats.losses; // Exclude pushes
-    this.stats.winRate = totalDecisions > 0 ? (this.stats.wins / totalDecisions) * 100 : 0;
-    this.stats.houseEdge = this.stats.totalHands > 0 ? -(this.stats.netWinnings / this.stats.totalHands) * 100 : 0;
-    
-    // Update true count specific statistics
-    const tcDecisions = tcStats.wins + tcStats.losses; // Exclude pushes
-    tcStats.winRate = tcDecisions > 0 ? (tcStats.wins / tcDecisions) * 100 : 0;
   }
 
   getStats(): SimulationStats {
-    return { ...this.stats };
+    return finalizeStats(this.stats);
   }
 
   getCompletedShoes(): number {
@@ -330,7 +341,6 @@ export async function runSimulation(
   }
 
   const finalStats = game.getStats();
-  finalStats.standardDeviation = Math.abs(finalStats.netWinnings) / Math.sqrt(finalStats.totalHands);
   onProgress?.(100, finalStats);
   return finalStats;
 }

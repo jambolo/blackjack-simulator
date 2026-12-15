@@ -41,7 +41,7 @@ Defined in `src/lib/types.ts`.
 - **`Card`**: `suit`, `rank` (`A`, `2`–`10`, `J`, `Q`, `K`), and `value` (A = 11, face cards = 10).
 - **`Hand`**: cards, `total`, `soft`, `isBlackjack`, `doubled`, `surrendered`, `fromSplit` (the hand was produced by a split), `splitAces` (the split pair was aces), and `bet` (in units of the initial bet).
 - **`GameResult`**: the final player hands, the dealer hand, a per-hand outcome (`win`, `loss`, `push`, `blackjack`), and `netWin` for the round.
-- **`SimulationStats`**: totals for the run, plus `trueCountFrequency` and `trueCountStats` keyed by integer true count.
+- **`SimulationStats`**: totals for the run; `sumSquaredNetWin` (Σ netWin² over rounds, in units²); the derived `winRate`, `houseEdge`, `standardDeviation` (per round, in units) and `houseEdgeStandardError` (percent); plus `trueCountFrequency` and `trueCountStats` keyed by integer (floored) true count. `PartialStats` holds the same raw fields without the derived ones; workers send it and `finalizeStats()` derives the rest.
 - **`TrueCountStats`**: per-true-count hands, outcomes, `netWinnings`, `betAmount`, and `totalReturns`.
 
 ## Running a simulation
@@ -91,7 +91,7 @@ Clicking **Stop** aborts the `AbortController`. The listener is registered with 
 `BlackjackGame.playHand()` in `src/lib/simulator.ts` plays one round with a 1-unit initial bet.
 
 1. **Mark the round start.** `Deck.startRound()` records where the round begins. After the round, if fewer than `floor(penetration × 52)` cards remain, the shoe is complete: `totalShoes` is incremented, the shoe is reset and reshuffled in place, and the counter is reset. A run of N shoes plays exactly N complete shoes and no round of shoe N+1. `playShoes(game, targetShoes, onShoeComplete?)` is the single loop used by the worker task, `runSimulation()`, and the Monte Carlo test; `getCompletedShoes()` is its cheap accessor, and `getStats()` (which copies) is called only for progress and final results. A round-start reshuffle happens only after `loadCards` with a script shorter than the threshold, and no shoe is counted.
-2. **Record the true count.** The rounded true count before the deal is stored for the round and counted in `trueCountFrequency`.
+2. **Record the true count.** The floored true count before the deal is stored for the round and counted in `trueCountFrequency`.
 3. **Deal.** Player, dealer, player, dealer. The dealer's first card is the upcard. All four cards are counted immediately, including the hole card.
 4. **Dealer peek.** If the dealer has blackjack, the round ends: a player blackjack pushes and anything else loses.
 5. **Player plays** each hand (see below).
@@ -200,11 +200,11 @@ A missing row or cell throws; there are no fallbacks.
 
 ## Card counting
 
-`HiLoCounter` (`card-counter.ts`) uses the Hi-Lo system: 2–6 count +1, 7–9 count 0, and 10–A count −1.
+`HiLoCounter` (`card-counter.ts`) uses the Hi-Lo system: 2–6 count +1, 7–9 count 0, and 10–A count −1. The tag is derived from `card.value` (≤ 6 → +1, ≤ 9 → 0, otherwise −1) with no allocation per card.
 
 - **Running count**: the sum over all cards dealt from the current shoe.
 - **Decks remaining**: `(deckCount × 52 − cardsDealt) / 52`, floored at 0.5.
-- **True count**: running count ÷ decks remaining, rounded to the nearest integer when used as a bin key.
+- **True count**: running count ÷ decks remaining, floored to an integer (`Math.floor`) when used as a bin key: −0.5 → −1, −1.5 → −2, 0.5 → 0, 1.5 → 1. The true count is used only for statistics binning and the betting spread; play decisions never read it.
 
 Every dealt card is counted as soon as it's dealt, including the dealer's hole card. The true count used for a round is the one before the deal.
 
@@ -216,31 +216,42 @@ After each round, `BlackjackGame.updateStats()`:
 
 - increments `totalHands` (one per round, however many split hands it had);
 - adds `netWin` to `netWinnings`;
+- adds `netWin²` to `sumSquaredNetWin`;
 - adds each hand's outcome to wins, losses, pushes, or blackjacks (blackjacks also count as wins);
 - updates the same fields in `trueCountStats` for the round's true count;
-- adds `netWin × betSize(trueCount)` to that bin's `totalReturns`.
+- adds `netWin × calculateBetSize(trueCount)` to that bin's `totalReturns` (`calculateBetSize()` in `src/lib/betting.ts`).
+
+It computes no derived rates.
 
 Doubles, splits, and surrenders are counted by `PlayerLogic` as they happen.
 
 ### Derived values
 
+`finalizeStats()` in `src/lib/simulator.ts` computes these on read, for every progress update and for the final result, from the raw `PartialStats` (one game, or the sum merged across workers); nothing is derived per round. With n = totalHands:
+
 | Value | Formula |
 | --- | --- |
 | Win rate | wins ÷ (wins + losses) × 100 (pushes excluded) |
-| House edge | −netWinnings ÷ totalHands × 100 |
-| "Standard deviation" | \|netWinnings\| ÷ √totalHands |
+| House edge | −netWinnings ÷ n × 100 |
+| Standard deviation | √(sumSquaredNetWin ÷ n − (netWinnings ÷ n)²), in units per round |
+| Standard error of house edge | standard deviation ÷ √n × 100 (percent) |
+| Bin win rate and bet | bin wins ÷ (bin wins + bin losses) × 100; `betAmount` = `calculateBetSize(trueCount)` |
 | Average win per hand (per true count) | bin netWinnings ÷ bin hands |
+
+Every value is 0 when its denominator is 0.
 
 ### Betting spread
 
-The betting returns table applies this spread after the fact. Every round is played with a 1-unit bet, and its `netWin` is multiplied by the bet for that true count:
+The betting returns table applies this spread after the fact. Its single source is `calculateBetSize()` in `src/lib/betting.ts`, used for both the bet shown and the returns. Every round is played with a 1-unit bet, and its `netWin` is multiplied by the bet for that true count:
 
 | True count | Bet (units) |
 | --- | --- |
 | ≤ −3 | 0 |
 | −2 to 0 | 0.5 |
 | 1 to 4 | true count |
-| ≥ 5 | 8 (see known issues) |
+| ≥ 5 | 8 |
+
+`summarizeBettingReturns()` in `src/lib/betting.ts` builds the table. Total returns and the average cover all true counts; the average is per round over all rounds (total returns ÷ total rounds). The table aggregates true counts ≤ −3 and ≥ 9 into one column each.
 
 ## UI
 
@@ -255,13 +266,6 @@ The betting returns table applies this spread after the fact. Every round is pla
 | `PerformanceStats` | Duration, hands per second, and number of workers (`Workers` tile) |
 | `SimulationResults` | Overview, outcomes, and actions tabs; JSON export |
 | `TrueCountWinRates` | Average win per hand by true count (lazy-loaded Recharts chart; bins with fewer than 10 hands omitted) |
-| `BettingReturns` | Bet size and total returns per true count |
+| `BettingReturns` | Bet size and total returns per true count, with aggregated `≤ -3` and `≥ 9` tail columns; totals and the per-round average over all true counts |
 
 `main.tsx` wraps the app in an MUI `ThemeProvider` and a `react-error-boundary` `ErrorBoundary` that renders `ErrorFallback`.
-
-## Known issues
-
-These are current behaviors that differ from what the UI or a casino would do:
-
-- **Bet size mismatch.** `totalReturns` is computed in the worker with `BlackjackGame.calculateBetSize()`, which bets the true count with no cap. The `betAmount` shown in the table comes from `calculateBetSize()` in `multi-threaded-simulator.ts`, which caps at 8. For true counts of 5 and above, the table shows a bet of 8 but returns are computed with a bet equal to the true count.
-- **"Standard deviation"** is \|net\| ÷ √n, not the standard deviation of per-round results.

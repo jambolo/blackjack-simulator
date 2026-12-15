@@ -1,17 +1,5 @@
 import type { BlackjackRules, SimulationStats, TrueCountStats, WorkerMessage, SimulationTask, PartialStats } from './types';
-import { runSimulation } from './simulator';
-
-function calculateBetSize(trueCount: number): number {
-  if (trueCount <= -3) {
-    return 0;
-  } else if (-2 <= trueCount && trueCount <= 0) {
-    return 0.5;
-  } else if (1 <= trueCount && trueCount <= 4) {
-    return trueCount;
-  } else {
-    return 8;
-  }
-}
+import { finalizeStats, runSimulation } from './simulator';
 
 function abortError(): DOMException {
   return new DOMException('Simulation aborted', 'AbortError');
@@ -55,6 +43,7 @@ function emptyPartialStats(): PartialStats {
     doubles: 0,
     splits: 0,
     netWinnings: 0,
+    sumSquaredNetWin: 0,
     trueCountFrequency: {},
     trueCountStats: {},
   };
@@ -75,6 +64,7 @@ function combineStats(snapshots: PartialStats[]): PartialStats {
     combined.doubles += newStats.doubles;
     combined.splits += newStats.splits;
     combined.netWinnings += newStats.netWinnings;
+    combined.sumSquaredNetWin += newStats.sumSquaredNetWin;
 
     for (const [count, frequency] of Object.entries(newStats.trueCountFrequency)) {
       const countNum = parseInt(count);
@@ -92,7 +82,7 @@ function combineStats(snapshots: PartialStats[]): PartialStats {
           blackjacks: 0,
           netWinnings: 0,
           winRate: 0,
-          betAmount: calculateBetSize(countNum),
+          betAmount: 0,
           totalReturns: 0,
         };
         combined.trueCountStats[countNum] = fresh;
@@ -106,29 +96,10 @@ function combineStats(snapshots: PartialStats[]): PartialStats {
       target.blackjacks += stats.blackjacks;
       target.netWinnings += stats.netWinnings;
       target.totalReturns += stats.totalReturns;
-
-      const totalDecisions = target.wins + target.losses;
-      target.winRate = totalDecisions > 0 ? (target.wins / totalDecisions) * 100 : 0;
     }
   }
 
   return combined;
-}
-
-function toSimulationStats(partialStats: PartialStats): SimulationStats {
-  const totalDecisions = partialStats.wins + partialStats.losses;
-  const winRate = totalDecisions > 0 ? (partialStats.wins / totalDecisions) * 100 : 0;
-  const houseEdge = partialStats.totalHands > 0 ?
-    -(partialStats.netWinnings / partialStats.totalHands) * 100 : 0;
-  const standardDeviation = partialStats.totalHands > 0 ?
-    Math.abs(partialStats.netWinnings) / Math.sqrt(partialStats.totalHands) : 0;
-
-  return {
-    ...partialStats,
-    winRate,
-    houseEdge,
-    standardDeviation,
-  };
 }
 
 export class MultiThreadedSimulator {
@@ -199,7 +170,7 @@ export class MultiThreadedSimulator {
               const average = workerProgress.reduce((sum, p) => sum + p, 0) / workerProgress.length;
               onProgress?.(
                 Math.min(average, 99),
-                toSimulationStats(combineStats([...latestSnapshots.values()]))
+                finalizeStats(combineStats([...latestSnapshots.values()]))
               );
               break;
             }
@@ -208,7 +179,7 @@ export class MultiThreadedSimulator {
               latestSnapshots.set(msg.workerId, msg.data.partialStats);
               completeSnapshots.set(msg.workerId, msg.data.partialStats);
               if (completeSnapshots.size === effectiveWorkerCount) {
-                const final = toSimulationStats(combineStats([...completeSnapshots.values()]));
+                const final = finalizeStats(combineStats([...completeSnapshots.values()]));
                 settle(() => {
                   onProgress?.(100, final);
                   resolve(final);

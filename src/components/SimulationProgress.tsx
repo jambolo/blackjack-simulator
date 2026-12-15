@@ -65,10 +65,10 @@ export function SimulationProgress({ progress, isRunning, currentStats, workerCo
             </Box>
 
             <Box sx={{ textAlign: "center" }}>
-              <Typography variant="h5" sx={{ fontWeight: 700, color: currentStats.winRate >= 50 ? "success.main" : "error.main" }}>
+              <Typography variant="h5" sx={{ fontWeight: 700, color: "text.primary" }}>
               {formatPercent(currentStats.winRate)}
               </Typography>
-              <Typography variant="body2" sx={{ color: "text.secondary" }}>Win Rate</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>Win Rate (excl. pushes)</Typography>
             </Box>
 
             <Box sx={{ textAlign: "center" }}>

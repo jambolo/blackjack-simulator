@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HiLoCounter } from './card-counter';
 import type { Card } from './types';
 
@@ -62,5 +62,39 @@ describe('HiLoCounter', () => {
     counter.reset(6);
     expect(counter.getRunningCount()).toBe(0);
     expect(counter.getDecksRemaining()).toBe(6);
+  });
+
+  it('floors the true count to an integer', () => {
+    const cases: Array<[number, number]> = [[-0.5, -1], [-1.5, -2], [1.5, 1], [2, 2], [-2, -2]];
+    for (const [input, expected] of cases) {
+      const counter = new HiLoCounter(6);
+      vi.spyOn(counter, 'getTrueCount').mockReturnValue(input);
+      expect(counter.getTrueCountInteger()).toBe(expected);
+    }
+    const counter = new HiLoCounter(6);
+    vi.spyOn(counter, 'getTrueCount').mockReturnValue(0.5);
+    expect(counter.getTrueCountInteger()).toBe(0);
+  });
+
+  it('floors a real true count', () => {
+    const counter = new HiLoCounter(1);
+    counter.countCards(Array.from({ length: 26 }, () => makeCard('2')));
+    expect(counter.getRunningCount()).toBe(26);
+    expect(counter.getDecksRemaining()).toBe(0.5);
+    expect(counter.getTrueCountInteger()).toBe(52);
+  });
+
+  it('tags cards by value', () => {
+    const tag = (rank: Card['rank'], value: number): number => {
+      const counter = new HiLoCounter(6);
+      counter.countCard({ suit: 'spades', rank, value });
+      return counter.getRunningCount();
+    };
+    expect(tag('A', 11)).toBe(-1);
+    expect(tag('K', 10)).toBe(-1);
+    expect(tag('9', 9)).toBe(0);
+    expect(tag('7', 7)).toBe(0);
+    expect(tag('6', 6)).toBe(1);
+    expect(tag('2', 2)).toBe(1);
   });
 });

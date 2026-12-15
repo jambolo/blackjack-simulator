@@ -13,6 +13,7 @@ function toPartialStats(stats: SimulationStats): PartialStats {
     doubles: stats.doubles,
     splits: stats.splits,
     netWinnings: stats.netWinnings,
+    sumSquaredNetWin: stats.sumSquaredNetWin,
     trueCountFrequency: stats.trueCountFrequency,
     trueCountStats: stats.trueCountStats,
   };

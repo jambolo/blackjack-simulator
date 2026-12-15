@@ -10,22 +10,16 @@ export class HiLoCounter {
   }
 
   /**
-   * Get Hi-Lo value for a card
-   * Low cards (2-6): +1
-   * Neutral cards (7-9): 0
-   * High cards (10, J, Q, K, A): -1
+   * Get Hi-Lo value for a card from its blackjack value (no allocation)
+   * Low cards (value 2-6): +1
+   * Neutral cards (value 7-9): 0
+   * High cards (value 10 or 11, i.e. 10, J, Q, K, A): -1
    */
   private getHiLoValue(card: Card): number {
-    const rank = card.rank;
-    
-    if (['2', '3', '4', '5', '6'].includes(rank)) {
-      return 1;
-    } else if (['7', '8', '9'].includes(rank)) {
-      return 0;
-    } else {
-      // 10, J, Q, K, A
-      return -1;
-    }
+    const value = card.value;
+    if (value <= 6) return 1;
+    if (value <= 9) return 0;
+    return -1;
   }
 
   /**
@@ -39,7 +33,7 @@ export class HiLoCounter {
   /**
    * Process multiple cards
    */
-  countCards(cards: Card[]): void {
+  countCards(cards: readonly Card[]): void {
     for (const card of cards) {
       this.countCard(card);
     }
@@ -69,10 +63,10 @@ export class HiLoCounter {
   }
 
   /**
-   * Get the true count rounded to the nearest integer
+   * Get the true count floored to an integer (e.g. -0.5 → -1, 1.5 → 1)
    */
   getTrueCountInteger(): number {
-    return Math.round(this.getTrueCount());
+    return Math.floor(this.getTrueCount());
   }
 
   /**

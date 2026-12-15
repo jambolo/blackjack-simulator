@@ -42,6 +42,7 @@ function snap(totalHands: number, extra: Partial<PartialStats> = {}): PartialSta
     netWinnings: 0,
     trueCountFrequency: {},
     trueCountStats: {},
+    sumSquaredNetWin: 0,
     ...extra,
   };
 }
@@ -158,6 +159,26 @@ describe('runSimulationMultiThreaded', () => {
     expect(result.totalHands).toBe(500);
     expect(onProgress.mock.calls[onProgress.mock.calls.length - 1][0]).toBe(100);
     expect(w0.terminated && w1.terminated).toBe(true);
+  });
+
+  it('merges sumSquaredNetWin across workers', async () => {
+    stubWorkers(2);
+    const p = runSimulationMultiThreaded(DEFAULT_RULES, 2);
+    const [w0, w1] = FakeWorker.instances;
+    w0.emit({
+      type: 'complete',
+      workerId: 0,
+      data: { partialStats: snap(2, { netWinnings: 2, sumSquaredNetWin: 2 }) },
+    });
+    w1.emit({
+      type: 'complete',
+      workerId: 1,
+      data: { partialStats: snap(2, { netWinnings: -1, sumSquaredNetWin: 5 }) },
+    });
+    const result = await p;
+    expect(result.sumSquaredNetWin).toBe(7);
+    expect(result.totalHands).toBe(4);
+    expect(result.standardDeviation).toBeCloseTo(Math.sqrt(7 / 4 - (1 / 4) ** 2), 10);
   });
 
   it('merges true count maps and computes bet size', async () => {

@@ -36,30 +36,12 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - `G-HAND` = SIM-01, SIM-02, SIM-03, SIM-04. One change: add per-hand state to `Hand` (`fromSplit: boolean`, `splitAces: boolean`) and restructure the `playPlayerHands` loop. Fixing SIM-03 alone makes SIM-04 worse (surrender check would then run on post-split hands at index 0), so do them together.
 - `G-ACTION` = SIM-05, SIM-06, SIM-15. One change: stop collapsing chart codes; resolve `Dh/Ds/Rh/Rs/Rp` at decision time with `{canDouble, canSurrender, canSplit}`.
 - `G-ACTION` and `G-HAND` touch the same decision path; plan them as one unit of work.
-- `G-BET` = SIM-09, UI-09, UI-10.
 - BLD-02 (tests, injectable RNG) should land before or with `G-HAND`/`G-ACTION` so those fixes get regression tests.
 - Every fix that changes behaviour listed in docs must apply DOC-02.
 
 ---
 
 ## SIM: simulation core (`src/lib`)
-
-### SIM-08 "Standard deviation" is not a standard deviation
-- sev: S2
-- ev: [run] reported values 6 to 22 across runs of the same game
-- where: `src/lib/multi-threaded-simulator.ts:229-231`; `src/lib/simulation-worker.ts:83-84`; `src/lib/simulator.ts:299-300`; shown at `src/components/SimulationResults.tsx:190-191`
-- problem: value is `|netWinnings| / sqrt(totalHands)`. No second moment is tracked. With zero hands the single-threaded path yields `NaN`.
-- fix: add `sumSquaredNetWin` (sum of per-round `netWin²`) to `SimulationStats` and `PartialStats`; sum across workers; `sd = sqrt(sumSq/n − (net/n)²)`. Expect about 1.1 to 1.2 units per round. Optionally show the standard error of house edge (`sd/sqrt(n) × 100`). Delete the dead per-worker computation.
-- test: sd within 1.0 to 1.3 for default rules; stable across runs.
-
-### SIM-09 Bet spread implemented three times with different logic
-- sev: S2
-- ev: [run] worker stats show `betAmount` 5,6,7,9 for TC 5,6,7,9
-- where: `src/lib/simulator.ts:201-209` (computes `totalReturns`, no cap); `src/lib/multi-threaded-simulator.ts:4-14`, `:203` (sets displayed `betAmount`, caps at 8); `src/lib/utils.ts:1-9` (unused)
-- problem: returns for TC 5-7 are computed with bets 5-7 while the table shows 8; returns for TC > 8 use the TC itself. Single-threaded fallback displays uncapped bets.
-- fix: one exported `calculateBetSize(tc)` (≤ −3 → 0; −2..0 → 0.5; 1..4 → tc; ≥ 5 → 8) used by `BlackjackGame`; the combiner copies `betAmount` from worker stats or calls the same function. Delete the other copies.
-- deps: `G-BET`
-- test: `totalReturns[tc] === netWinnings[tc] × calculateBetSize(tc)` for every bin.
 
 ### SIM-10 Strategy selection ignores `doubleAfterSplit` and `deckCount`
 - sev: S2
@@ -69,13 +51,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - fix (full): add NDAS charts and 1-deck / 2-deck charts; extend the key and `StrategyManager.getCacheKey`. NDAS differences for 4-8 decks: 2,2 and 3,3 vs 2-3 → H; 4,4 vs 5-6 → H; 6,6 vs 2 → H.
 - fix (minimum): compare `rules` with chart `meta` and show a warning chip in `StrategyStatus` and in results/export when they do not match; throw instead of silent fallback when the key is unknown.
 - docs: `README.md:10`, `docs/DESIGN.md:173`, `CLAUDE.md` Gotchas
-
-### SIM-13 True-count rounding is asymmetric
-- sev: S3
-- ev: [run] `Math.round(-0.5) = -0`, `Math.round(-1.5) = -1`, `Math.round(1.5) = 2`
-- where: `src/lib/card-counter.ts:74-76`
-- problem: `Math.round` rounds halves toward +∞, so negative bins are shifted relative to positive bins.
-- fix: pick one convention (floor, or round half away from zero), apply it, and document it in `docs/DESIGN.md` "Card counting".
 
 ---
 
@@ -108,41 +83,12 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - fix: per-key sanitiser: merge with defaults, validate enums and types, enforce `VALID_PENETRATIONS[deckCount]`, clamp `shoeCount` to an integer in 1..100000000; fall back to defaults on failure. Have the error fallback's reset clear both keys.
 - docs: `DEVELOPMENT.md:123`
 
-### UI-08 Outcome percentages use mixed denominators
-- sev: S3
-- ev: [run] `wins + losses + pushes` exceeds `totalHands` (5.86M vs 5.71M)
-- where: `src/components/SimulationResults.tsx:117-127`, `:204-207`, `:219-227`
-- problem: wins/losses/pushes are per hand (split hands counted individually) while `totalHands` counts rounds. Win and loss rates exclude pushes, push rate is pushes ÷ rounds, so the four cards do not sum to 100%. `hitStandHands = totalHands − doubles − splits − surrenders` subtracts per-hand action counts from a round count and is not a real quantity.
-- fix: add a resolved-hands counter (or use `wins + losses + pushes`) as the denominator for outcome rates and state the denominator in the UI; replace "Hit/Stand" with a tracked count or remove it.
-
-### UI-09 Betting totals drop true counts above 8
-- sev: S2
-- ev: [run] TC > 8 share of rounds 1.6% to 2.7% at penetration 0.5 (see baselines)
-- where: `src/components/BettingReturns.tsx:31`, `:34-36`
-- problem: the display filter `−2 ≤ tc ≤ 8` is also applied to "Total Returns" and "Avg Return per Hand". Rounds at TC > 8 carry the maximum bet and are excluded from both.
-- fix: compute totals over all bins. For display, aggregate tails into `≤ −3` and `≥ 9` columns. Define and label the average's denominator (all rounds, or rounds with a non-zero bet).
-- deps: SIM-09
-
-### UI-10 Bet-spread legend is contradictory; empty state renders an empty table
-- sev: S4
-- ev: [read]
-- where: `src/components/BettingReturns.tsx:47-50`, `:79-114`, `:116-121`
-- problem: legend says "True Count ≥ 1: Bet = True Count units" and "True Count ≥ 5: Bet = 8 units". With no data an empty table is rendered above "No Data Available".
-- fix: "True Count 1 to 4"; render the table only when `allData.length > 0`. Generate the legend from the shared `calculateBetSize` if practical.
-
 ### UI-11 `TrueCountWinRates` summary defects
 - sev: S4
 - ev: [read]
 - where: `src/components/TrueCountWinRates.tsx:34`, `:46`, `:71-72`, `:92`, `:117`
 - problem: "Count Range" always prints the constant "-8 to 8". The out-of-range list is inside the `totalHands > 0` block, so it is hidden when every bin is out of range. `AvgWinTooltip` is a component defined during render (remounts each render; the lint rule `react-hooks/static-components` is disabled). `yAxisMin`, `yAxisMax` unused.
 - fix: show the actual min/max plotted count; move the out-of-range block outside the guard; hoist the tooltip to module scope.
-
-### UI-12 Inconsistent units and arbitrary colour thresholds
-- sev: S4
-- ev: [read]
-- where: `src/components/SimulationResults.tsx:81-88`, `:171`; `src/components/SimulationProgress.tsx:23`, `:66`
-- problem: net winnings are shown as `$` in results and as "units" elsewhere. Win rate is coloured positive at ≥ 45% in one place and ≥ 50% in another.
-- fix: use one unit label; drop the threshold colouring or define it once.
 
 ### UI-13 Font mismatch and duplicate stylesheet
 - sev: S4
@@ -201,14 +147,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 ## PERF: hot path (per round)
 
 All `[read]`; `sev: S4`. Measure before and after; do not change behaviour.
-
-### PERF-03 Derived rates recomputed every round
-- where: `src/lib/simulator.ts:254-261`
-- fix: compute `winRate`, `houseEdge` and per-bin `winRate` when stats are read or finalised.
-
-### PERF-04 Per-card array allocation in the counter
-- where: `src/lib/card-counter.ts:18-29`
-- fix: derive the Hi-Lo tag from `card.value` (2-6 → +1, 7-9 → 0, 10-11 → −1) or precompute it on the card.
 
 ---
 

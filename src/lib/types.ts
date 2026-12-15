@@ -60,9 +60,11 @@ export interface SimulationStats {
   doubles: number;
   splits: number;
   netWinnings: number;
+  sumSquaredNetWin: number;
   winRate: number;
   houseEdge: number;
   standardDeviation: number;
+  houseEdgeStandardError: number;
   trueCountFrequency: Record<number, number>;
   trueCountStats: Record<number, TrueCountStats>;
 }
@@ -104,6 +106,7 @@ export interface PartialStats {
   doubles: number;
   splits: number;
   netWinnings: number;
+  sumSquaredNetWin: number;
   trueCountFrequency: Record<number, number>;
   trueCountStats: Record<number, TrueCountStats>;
 }

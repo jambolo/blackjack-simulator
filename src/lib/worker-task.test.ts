@@ -15,6 +15,7 @@ const FIELDS = [
   'doubles',
   'splits',
   'netWinnings',
+  'sumSquaredNetWin',
   'trueCountFrequency',
   'trueCountStats',
 ].sort();

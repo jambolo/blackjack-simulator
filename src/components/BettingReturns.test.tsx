@@ -51,3 +51,55 @@ describe('BettingReturns styling', () => {
     expect(window.getComputedStyle(el).color).toBe('rgb(211, 47, 47)');
   });
 });
+
+function makeStats(totalReturns: number): TrueCountStats {
+  return {
+    hands: 1,
+    wins: 0,
+    losses: 0,
+    pushes: 0,
+    blackjacks: 0,
+    netWinnings: 0,
+    winRate: 0,
+    betAmount: 1,
+    totalReturns,
+  };
+}
+
+describe('BettingReturns content', () => {
+  it('shows the corrected legend caption', () => {
+    renderWith(1);
+    expect(screen.getByText('True Count 1 to 4: Bet = True Count units')).toBeTruthy();
+    expect(screen.queryByText('True Count ≥ 1: Bet = True Count units')).toBeNull();
+  });
+
+  it('aggregates tail bins and totals all counts', () => {
+    const stats = {
+      [-5]: makeStats(-1),
+      [-3]: makeStats(-2),
+      3: makeStats(3),
+      9: makeStats(8),
+      10: makeStats(16),
+    };
+    render(
+      <ThemeProvider theme={appTheme}>
+        <BettingReturns trueCountStats={stats} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByText('≤ -3')).toBeTruthy();
+    expect(screen.getByText('≥ 9')).toBeTruthy();
+    expect(screen.getByText('+24.00 units')).toBeTruthy();
+    expect(screen.getByText('Avg Return per Round (all rounds)')).toBeTruthy();
+    expect(screen.getByText('+4.800 units')).toBeTruthy();
+  });
+
+  it('renders empty state without table', () => {
+    const { container } = render(
+      <ThemeProvider theme={appTheme}>
+        <BettingReturns trueCountStats={{}} />
+      </ThemeProvider>,
+    );
+    expect(container.querySelector('table')).toBeNull();
+    expect(screen.getByText('No Data Available')).toBeTruthy();
+  });
+});

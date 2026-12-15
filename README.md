@@ -60,9 +60,9 @@ When the run finishes, you'll see:
 
 - **Performance Metrics**: run time, hands per second, and number of workers used.
 - **Simulation Results**, in four tabs:
-  - **Overview**: house edge, net winnings, win rate, and average win per hand. House edge is the player's average loss per round as a percentage of the initial bet.
-  - **Hand Outcomes**: wins, losses, pushes, and blackjacks.
-  - **Player Actions**: doubles, splits, and surrenders.
+  - **Overview**: house edge, net winnings in units (one unit = the initial bet), win rate (excluding pushes), average win per round, standard deviation per round (in units), and the standard error of the house edge. House edge is the player's average loss per round as a percentage of the initial bet.
+  - **Hand Outcomes**: wins, losses, pushes, and blackjacks, as percentages of resolved hands (wins + losses + pushes; split hands count separately, blackjacks are included in wins).
+  - **Player Actions**: doubles, splits, and surrenders, as percentages of rounds.
   - **Card Counting**: average win per hand at each true count (true counts with fewer than 10 hands are omitted).
 - **Betting Returns by True Count**: total returns from a betting spread tied to the true count:
 
@@ -73,7 +73,7 @@ When the run finishes, you'll see:
   | 1 to 4 | equal to the true count |
   | ≥ 5 | 8 |
 
-  Returns at true counts of 5 and above are currently computed with a bet equal to the true count, not 8. See [known issues](docs/DESIGN.md#known-issues).
+  Total returns and the average cover every true count. True counts ≤ −3 and ≥ 9 are grouped into one column each. The average is per round, over all rounds.
 
 Win rate excludes pushes. Each split hand counts as a separate win, loss, or push.
 

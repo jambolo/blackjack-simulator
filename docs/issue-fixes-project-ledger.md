@@ -4,7 +4,7 @@
 - project-name: issue-fixes
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 5
+- current-milestone: 6
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -13,8 +13,8 @@
 | 2 | Type safety and CI | done | milestone/2-type-safety-ci (deleted) | 02f70cb | archive tag archive/issue-fixes-m2 |
 | 3 | Player decision logic | done | milestone/3-player-decisions (deleted) | 91b2b78 | archive tag archive/issue-fixes-m3 |
 | 4 | Run loop and workers | done | milestone/4-run-loop-workers (deleted) | 33346af | archive tag archive/issue-fixes-m4 |
-| 5 | Statistics and betting | in-progress | milestone/5-statistics-betting |  |  |
-| 6 | UI behaviour | pending |  |  |  |
+| 5 | Statistics and betting | done | milestone/5-statistics-betting (deleted) | d0a4f1d | archive tag archive/issue-fixes-m5 |
+| 6 | UI behaviour | in-progress | milestone/6-ui-behaviour |  |  |
 | 7 | Strategy chart coverage | pending |  |  | Precondition: owner supplies 20 chart JSON files before this milestone starts |
 | 8 | Cleanup, strictness and docs | pending |  |  |  |
 
@@ -39,3 +39,7 @@ m4 | planned | planner: 117660 tokens, 20 tool uses, 442.1s
 m4 | phase 1 done | decomposer: 114549 tokens, 32 tool uses, 388.6s; supervisor: 50255 tokens, 30 tool uses, 493.4s; 9 steps, 0 retries
 m4 | evaluated | milestone DoD PASS 7/7; manual run-behaviour check confirmed by owner 2026-12-14
 m4 | merged | squash 33346af on develop; archive/issue-fixes-m4
+m5 | planned | planner: 125243 tokens, 22 tool uses, 390.0s
+m5 | phase 1 done | decomposer: 128136 tokens, 31 tool uses, 334.9s; supervisor: 49464 tokens, 22 tool uses, 348.2s (needs-human: manual results check) + resume 28240 tokens, 3 tool uses, 11.2s; 9 steps, 0 retries
+m5 | evaluated | milestone DoD PASS 8/8; manual results check confirmed by owner 2026-12-14
+m5 | merged | squash d0a4f1d on develop; archive/issue-fixes-m5

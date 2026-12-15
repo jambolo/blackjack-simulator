@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { BlackjackGame, playShoes, runSimulation } from './simulator';
+import { BlackjackGame, playShoes, runSimulation, finalizeStats } from './simulator';
+import { calculateBetSize } from './betting';
 import { Deck } from './blackjack-engine';
 import { createSeededRng } from './rng';
 import { DEFAULT_RULES } from './types';
-import type { Hand, Card, BlackjackRules } from './types';
+import type { Hand, Card, BlackjackRules, PartialStats } from './types';
 import type { HiLoCounter } from './card-counter';
 
 function hand(total: number, opts: Partial<Hand> = {}): Hand {
@@ -235,5 +236,91 @@ describe('shoe counting and runSimulation', () => {
     await expect(runSimulation(DEFAULT_RULES, 1000, cb, controller.signal)).rejects.toMatchObject({
       name: 'AbortError',
     });
+  });
+});
+
+function rawStats(extra: Partial<PartialStats> = {}): PartialStats {
+  return {
+    totalHands: 0,
+    totalShoes: 0,
+    wins: 0,
+    losses: 0,
+    pushes: 0,
+    blackjacks: 0,
+    surrenders: 0,
+    doubles: 0,
+    splits: 0,
+    netWinnings: 0,
+    sumSquaredNetWin: 0,
+    trueCountFrequency: {},
+    trueCountStats: {},
+    ...extra,
+  };
+}
+
+describe('finalizeStats', () => {
+  const build = (): PartialStats =>
+    rawStats({
+      totalHands: 4,
+      totalShoes: 1,
+      wins: 2,
+      losses: 1,
+      pushes: 1,
+      netWinnings: 1.5,
+      sumSquaredNetWin: 4.25,
+      trueCountFrequency: { 2: 4 },
+      trueCountStats: {
+        2: {
+          hands: 4,
+          wins: 3,
+          losses: 1,
+          pushes: 0,
+          blackjacks: 0,
+          netWinnings: 1.5,
+          winRate: 0,
+          betAmount: 0,
+          totalReturns: 3,
+        },
+      },
+    });
+
+  it('computes derived statistics', () => {
+    const r = finalizeStats(build());
+    expect(r.standardDeviation).toBeCloseTo(0.96014, 4);
+    expect(r.houseEdgeStandardError).toBeCloseTo((r.standardDeviation / 2) * 100, 6);
+    expect(r.houseEdge).toBeCloseTo(-37.5);
+    expect(r.winRate).toBeCloseTo(66.667, 2);
+    expect(r.trueCountStats[2].winRate).toBe(75);
+    expect(r.trueCountStats[2].betAmount).toBe(2);
+  });
+
+  it('does not mutate its input', () => {
+    const input = build();
+    const clone = structuredClone(input);
+    const r = finalizeStats(input);
+    expect(input).toEqual(clone);
+    expect(r.trueCountStats).not.toBe(input.trueCountStats);
+  });
+
+  it('returns zeros, not NaN, for zero hands', () => {
+    const r = finalizeStats(rawStats());
+    expect(r.winRate).toBe(0);
+    expect(r.houseEdge).toBe(0);
+    expect(r.standardDeviation).toBe(0);
+    expect(r.houseEdgeStandardError).toBe(0);
+  });
+
+  it('reports seeded per-bin betting returns and standard deviation', () => {
+    const g = new BlackjackGame(DEFAULT_RULES, { rng: createSeededRng(2024) });
+    g.initialize();
+    playShoes(g, 2000);
+    const s = g.getStats();
+    expect(s.standardDeviation).toBeGreaterThanOrEqual(1.0);
+    expect(s.standardDeviation).toBeLessThanOrEqual(1.3);
+    for (const [key, bin] of Object.entries(s.trueCountStats)) {
+      const bet = calculateBetSize(Number(key));
+      expect(bin.betAmount).toBe(bet);
+      expect(bin.totalReturns).toBeCloseTo(bin.netWinnings * bet, 6);
+    }
   });
 });
