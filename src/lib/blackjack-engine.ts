@@ -1,4 +1,4 @@
-import { Card, Hand, BlackjackRules } from './types';
+import { Card } from './types';
 import type { Rng } from './rng';
 
 export class Deck {
@@ -113,8 +113,7 @@ export class Deck {
   // Returns true if there are not enough cards remaining in the shoe to play a hand.
   // `penetration` is the minimum number of decks required, so the minimum number of cards required is
   // Math.floor(penetration * 52). This number is assumed to be less than the total number of decks in a shoe.
-  // `totalDecks` is unused and can be removed.
-  needsNewShoe(penetration: number, totalDecks: number): boolean {
+  needsNewShoe(penetration: number): boolean {
     return this.cards.length - this.next < Math.floor(penetration * 52);
   }
 
@@ -158,10 +157,6 @@ export class HandCalculator {
     const hasAce = cards.some(card => card.rank === 'A');
     const hasTen = cards.some(card => card.value === 10);
     return hasAce && hasTen;
-  }
-
-  static isBusted(total: number): boolean {
-    return total > 21;
   }
 
   static pairRank(card: Card): string {

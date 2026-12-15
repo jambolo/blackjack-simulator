@@ -103,25 +103,4 @@ export class DealerLogic {
     hand.isBlackjack = hand.cards.length === 2 && HandCalculator.isBlackjack(hand.cards);
   }
 
-  /**
-   * Checks if dealer is busted
-   * @param dealerHand The dealer's hand
-   * @returns true if dealer total exceeds 21
-   */
-  isBusted(dealerHand: Hand): boolean {
-    return dealerHand.total > 21;
-  }
-
-  /**
-   * Gets the dealer's final result for comparison with player hands
-   * @param dealerHand The completed dealer hand
-   * @returns Object containing dealer's final total and whether they busted
-   */
-  getFinalResult(dealerHand: Hand): { total: number; busted: boolean; blackjack: boolean } {
-    return {
-      total: dealerHand.total,
-      busted: this.isBusted(dealerHand),
-      blackjack: dealerHand.isBlackjack
-    };
-  }
 }

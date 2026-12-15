@@ -24,7 +24,6 @@ export function runWorkerTask(task: SimulationTask, post: (message: WorkerMessag
   try {
     post({ type: 'start', workerId, data: { targetShoes } });
     const game = new BlackjackGame(task.rules);
-    game.initialize();
 
     const interval = Math.max(1, Math.floor(targetShoes / 100));
     let lastPosted = 0;

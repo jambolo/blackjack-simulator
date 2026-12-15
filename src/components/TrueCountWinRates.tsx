@@ -6,8 +6,22 @@ interface TrueCountWinRatesProps {
   trueCountStats: Record<number, TrueCountStats>;
 }
 
+interface ChartRow {
+  trueCount: number;
+  winRate: number;
+  hands: number;
+  netWinnings: number;
+  avgWinPerHand: number;
+}
+
+interface AvgWinTooltipProps {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload: ChartRow }>;
+  label?: string | number;
+}
+
 // Custom tooltip for average win per hand
-function AvgWinTooltip({ active, payload, label }: any) {
+function AvgWinTooltip({ active, payload, label }: AvgWinTooltipProps) {
   if (active && payload && payload.length) {
     const data = payload[0].payload;
     return (
@@ -28,7 +42,7 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
 
   // Convert the stats data to chart format and filter out-of-range values
   const allData = Object.entries(safeStats)
-    .map(([count, stats]) => ({
+    .map(([count, stats]): ChartRow => ({
       trueCount: parseInt(count),
       winRate: stats.winRate,
       hands: stats.hands,
@@ -196,4 +210,4 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
       </CardContent>
     </Card>
   );
-}
+}

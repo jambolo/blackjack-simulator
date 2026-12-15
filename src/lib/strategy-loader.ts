@@ -138,24 +138,4 @@ export class StrategyManager {
   private static getCacheKey(rules: BlackjackRules): string {
     return strategyCacheKey(rules);
   }
-  
-  /**
-   * Clears the strategy cache (useful for testing or rule changes)
-   */
-  static clearCache(): void {
-    this.cache.clear();
-  }
-  
-  /**
-   * Pre-loads strategies for common rule sets to improve performance
-   */
-  static preloadCommonStrategies(): void {
-    const commonRuleSets: BlackjackRules[] = [
-      { deckCount: 6, dealerHitsSoft17: true, doubleAfterSplit: true, resplitAces: false, hitAfterSplitAces: false, lateSurrender: false, penetration: 1.5 },
-      { deckCount: 6, dealerHitsSoft17: false, doubleAfterSplit: true, resplitAces: false, hitAfterSplitAces: false, lateSurrender: false, penetration: 1.5 },
-      { deckCount: 1, dealerHitsSoft17: false, doubleAfterSplit: true, resplitAces: false, hitAfterSplitAces: false, lateSurrender: false, penetration: 0.5 },
-    ];
-    
-    commonRuleSets.forEach(rules => this.getStrategy(rules));
-  }
 }

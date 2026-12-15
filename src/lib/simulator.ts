@@ -3,7 +3,6 @@ import { calculateBetSize } from './betting';
 import { Deck, HandCalculator } from './blackjack-engine';
 import { PlayerLogic } from './player-logic';
 import { DealerLogic } from './dealer-logic';
-import { StrategyManager } from './strategy-loader';
 import { HiLoCounter } from './card-counter';
 import type { Rng } from './rng';
 
@@ -49,7 +48,6 @@ export class BlackjackGame {
   private stats: PartialStats;
   private playerLogic: PlayerLogic;
   private dealerLogic: DealerLogic;
-  private initialized: boolean = false;
   private cardCounter: HiLoCounter;
   private currentHandTrueCount: number = 0;
 
@@ -64,16 +62,6 @@ export class BlackjackGame {
       this.cardCounter.reset(rules.deckCount);
       this.cardCounter.countCards(inPlay);
     };
-  }
-
-  /**
-   * Initialize strategy loading
-   */
-  initialize(): void {
-    if (this.initialized) return;
-    
-    this.playerLogic.initialize();
-    this.initialized = true;
   }
 
   private initializeStats(): PartialStats {
@@ -109,16 +97,12 @@ export class BlackjackGame {
     };
   }
 
-  private dealerShouldHit(dealerHand: Hand): boolean {
-    return this.dealerLogic.shouldDealerHit(dealerHand);
-  }
-
   private playDealerHand(dealerHand: Hand): Hand {
     return this.dealerLogic.playDealerHand(dealerHand, this.deck, this.cardCounter);
   }
 
-  private playPlayerHand(playerHand: Hand, dealerUpCard: number, canSplit: boolean = true, splitCount: number = 0): Hand[] {
-    return this.playerLogic.playPlayerHands(playerHand, dealerUpCard, this.deck, this.cardCounter, canSplit, splitCount);
+  private playPlayerHand(playerHand: Hand, dealerUpCard: number): Hand[] {
+    return this.playerLogic.playPlayerHands(playerHand, dealerUpCard, this.deck, this.cardCounter);
   }
 
   private calculateResults(playerHands: Hand[], dealerHand: Hand): GameResult {
@@ -127,7 +111,7 @@ export class BlackjackGame {
 
     for (const playerHand of playerHands) {
       let result: 'win' | 'loss' | 'push' | 'blackjack';
-      let winAmount = 0;
+      let winAmount: number;
 
       if (playerHand.surrendered) {
         result = 'loss';
@@ -174,7 +158,7 @@ export class BlackjackGame {
 
   playHand(): GameResult {
 
-    if (this.deck.needsNewShoe(this.rules.penetration, this.rules.deckCount)) {
+    if (this.deck.needsNewShoe(this.rules.penetration)) {
       this.deck.reset(this.rules.deckCount);
       this.cardCounter.reset(this.rules.deckCount);
     }
@@ -231,7 +215,7 @@ export class BlackjackGame {
   }
 
   private finishShoeIfNeeded(): void {
-    if (this.deck.needsNewShoe(this.rules.penetration, this.rules.deckCount)) {
+    if (this.deck.needsNewShoe(this.rules.penetration)) {
       this.stats.totalShoes++;
       this.deck.reset(this.rules.deckCount);
       this.cardCounter.reset(this.rules.deckCount);
@@ -328,7 +312,6 @@ export async function runSimulation(
   if (abortSignal?.aborted) throw abortError();
 
   const game = new BlackjackGame(rules);
-  game.initialize();
 
   const BATCH = 200;
   let done = 0;

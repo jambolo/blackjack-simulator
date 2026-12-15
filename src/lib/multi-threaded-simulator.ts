@@ -161,9 +161,6 @@ export class MultiThreadedSimulator {
           const msg = e.data;
 
           switch (msg.type) {
-            case 'start':
-              break;
-
             case 'progress': {
               workerProgress[msg.workerId] = msg.data.progress;
               latestSnapshots.set(msg.workerId, msg.data.partialStats);

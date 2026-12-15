@@ -235,7 +235,3 @@ for (const rules of UI_RULE_COMBINATIONS) selectChart(rules);
 export function getStrategyData(rules: BlackjackRules): BasicStrategyData {
   return selectChart(rules).data;
 }
-
-export function getAvailableStrategies(): string[] {
-  return STRATEGY_CHARTS.map((c) => c.file);
-}

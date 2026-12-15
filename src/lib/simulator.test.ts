@@ -179,7 +179,6 @@ describe('shoe counting and runSimulation', () => {
   it('playShoes(1) plays exactly one complete shoe', () => {
     const deck = new Deck(6, createSeededRng(7));
     const game = new BlackjackGame(DEFAULT_RULES, { deck });
-    game.initialize();
     playShoes(game, 1);
     expect(game.getCompletedShoes()).toBe(1);
     expect(game.getStats().totalShoes).toBe(1);
@@ -192,7 +191,6 @@ describe('shoe counting and runSimulation', () => {
   it('playShoes calls the callback once per completed shoe', () => {
     const deck = new Deck(6, createSeededRng(7));
     const game = new BlackjackGame(DEFAULT_RULES, { deck });
-    game.initialize();
     const cb = vi.fn();
     playShoes(game, 3, cb);
     expect(cb.mock.calls).toEqual([[1], [2], [3]]);
@@ -205,7 +203,6 @@ describe('shoe counting and runSimulation', () => {
     const deck = new Deck(1, createSeededRng(9));
     deck.loadCards([c('10', 10), c('2', 2), c('2', 2), c('5', 5)]);
     const game = new BlackjackGame(rules, { deck });
-    game.initialize();
     const result = game.playHand();
     const cards = [...result.playerHands.flatMap((h) => h.cards), ...result.dealerHand.cards];
     const state = (game as unknown as { cardCounter: HiLoCounter }).cardCounter.getState();
@@ -312,7 +309,6 @@ describe('finalizeStats', () => {
 
   it('reports seeded per-bin betting returns and standard deviation', () => {
     const g = new BlackjackGame(DEFAULT_RULES, { rng: createSeededRng(2024) });
-    g.initialize();
     playShoes(g, 2000);
     const s = g.getStats();
     expect(s.standardDeviation).toBeGreaterThanOrEqual(1.0);

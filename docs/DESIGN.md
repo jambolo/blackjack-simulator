@@ -273,7 +273,7 @@ The betting returns table applies this spread after the fact. Its single source 
 | `SimulationConfiguration` | Shoe count as free text, committed on blur or Enter, clamped to 1 to 100,000,000, with the message "Enter a whole number from 1 to 100,000,000" when invalid; caption `Multi-threaded simulation using N workers` or `Single-threaded simulation (Web Workers unavailable)` |
 | `SimulationProgress` | Progress bar plus live stats (hands, shoes, win rate, net) and `Multi-threaded processing on N workers` or `Single-threaded processing` |
 | `PerformanceStats` | Duration, hands per second, and number of workers (`Workers` tile) |
-| `SimulationResults` | Overview, outcomes, and actions tabs; JSON export |
+| `SimulationResults` | `Overview`, `Hand Outcomes`, `Player Actions`, and `Card Counting` tabs; JSON export |
 | `TrueCountWinRates` | Average win per hand by true count (lazy-loaded Recharts chart; bins with fewer than 10 hands omitted; `Count Range` shows the smallest to largest plotted true count; bins outside the display range are listed even when nothing is plotted) |
 | `BettingReturns` | Bet size and total returns per true count, with aggregated `≤ -3` and `≥ 9` tail columns; totals and the per-round average over all true counts |
 

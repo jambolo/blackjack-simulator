@@ -14,7 +14,6 @@ function simulate(dealerHitsSoft17: boolean) {
     lateSurrender: false,
   };
   const game = new BlackjackGame(rules, { rng: createSeededRng(12345) });
-  game.initialize();
   playShoes(game, 200000);
   const stats = game.getStats();
   return {

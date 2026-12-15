@@ -23,7 +23,7 @@ Use pnpm, not npm or yarn. The lockfile is `pnpm-lock.yaml`.
 
 `pnpm run build` runs `tsc --noEmit` then `vite build`, so a type error fails the build. `pnpm run typecheck` runs the type check alone.
 
-The build warns about large chunks. This is expected (MUI and Recharts) and not an error.
+Vendor code is split into `react`, `mui` and `recharts` chunks via `build.rolldownOptions.output.codeSplitting` in `vite.config.ts`, and the build emits no chunk-size warning. A new warning is a regression.
 
 ## Testing
 
@@ -75,6 +75,7 @@ Dependabot (`.github/dependabot.yml`) opens daily npm update PRs.
 src/
 ├── main.tsx                 React root, MUI theme, error boundary
 ├── App.tsx                  Top-level state and simulation control
+├── ErrorFallback.tsx        Error-boundary screen; "Try Again" clears stored settings
 ├── theme.ts                 MUI theme
 ├── components/              UI components (MUI)
 ├── hooks/use-local-storage.ts
@@ -87,7 +88,10 @@ src/
 │   ├── betting.ts           Bet spread and betting-returns summary
 │   ├── simulator.ts         BlackjackGame (one round at a time) and single-threaded runner
 │   ├── simulation-worker.ts Web Worker entry point
+│   ├── worker-task.ts       runWorkerTask, the worker's side-effect-free body
 │   ├── multi-threaded-simulator.ts  Worker pool and stats merging
+│   ├── rng.ts               Seeded RNG (createSeededRng)
+│   ├── settings.ts          sanitizeRules/sanitizeSimulationConfig for stored settings
 │   ├── strategy-loader.ts   Strategy lookup tables and cache
 │   └── strategy-registry.ts Imports strategy JSON and selects by rules
 └── assets/strategies/       Basic strategy charts (JSON)
@@ -96,7 +100,7 @@ src/
 There are three layers:
 
 1. **Simulation core** (`src/lib/`): plain TypeScript that plays blackjack and accumulates statistics. It must not import React or touch the DOM, because it runs inside Web Workers.
-2. **Worker orchestration** (`multi-threaded-simulator.ts`, `simulation-worker.ts`): splits a run across up to 8 workers and merges their results.
+2. **Worker orchestration** (`multi-threaded-simulator.ts`, `simulation-worker.ts`, `worker-task.ts`): splits a run across up to 8 workers and merges their results.
 3. **UI** (`App.tsx`, `src/components/`): collects rules and the shoe count, starts and stops runs, and displays results.
 
 [docs/DESIGN.md](docs/DESIGN.md) covers the game loop, statistics, and data flow in detail.
@@ -105,6 +109,7 @@ There are three layers:
 
 ### Code
 
+- `tsconfig.json` has `"strict": true`; ESLint uses the typescript-eslint and react-hooks recommended presets with only `react-hooks/set-state-in-effect` and `preserve-caught-error` disabled; do not add `any`, unused code, or `eslint-disable`/`@ts-ignore` comments.
 - TypeScript throughout. Import across directories with the `@/` alias (for example `@/lib/types`); modules within `src/lib/` import each other with relative paths.
 - React function components with named exports (`export function RuleConfiguration`). `App` is the only default export.
 - Style with MUI components and the `sx` prop. There is no Tailwind or CSS-in-JS beyond Emotion (used by MUI). Global CSS is limited to `src/index.css` and `src/main.css`.

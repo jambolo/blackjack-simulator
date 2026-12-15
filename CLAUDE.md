@@ -34,7 +34,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project
 
 - Package manager: pnpm (not npm).
-- Contributor guide (build, test, deploy, architecture, conventions): [DEVELOPMENT.md](DEVELOPMENT.md). How the simulator works, strategy JSON format, known issues: [docs/DESIGN.md](docs/DESIGN.md). User-facing overview: [README.md](README.md).
+- Contributor guide (build, test, deploy, architecture, conventions): [DEVELOPMENT.md](DEVELOPMENT.md). How the simulator works, strategy JSON format: [docs/DESIGN.md](docs/DESIGN.md). User-facing overview: [README.md](README.md).
 
 ## Gotchas
 

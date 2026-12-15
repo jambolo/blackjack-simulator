@@ -159,7 +159,6 @@ describe('StrategyManager', () => {
   });
 
   it('keys the cache on the rules', () => {
-    StrategyManager.clearCache();
     const base = StrategyManager.getStrategy(DEFAULT_RULES);
     expect(StrategyManager.getStrategy({ ...DEFAULT_RULES, deckCount: 1 })).not.toBe(base);
     expect(StrategyManager.getStrategy({ ...DEFAULT_RULES, doubleAfterSplit: false })).not.toBe(base);

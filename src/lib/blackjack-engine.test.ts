@@ -51,16 +51,6 @@ describe('HandCalculator.calculateHand', () => {
   });
 });
 
-describe('HandCalculator.isBusted', () => {
-  it('is false at 21', () => {
-    expect(HandCalculator.isBusted(21)).toBe(false);
-  });
-
-  it('is true at 22', () => {
-    expect(HandCalculator.isBusted(22)).toBe(true);
-  });
-});
-
 describe('HandCalculator.isBlackjack', () => {
   it('accepts A+K', () => {
     expect(HandCalculator.isBlackjack(cards('A', 'K'))).toBe(true);

@@ -14,7 +14,7 @@ class FakeWorker {
   onmessage: ((e: { data: unknown }) => void) | null = null;
   onerror: ((e: { message: string }) => void) | null = null;
 
-  constructor(_url?: unknown, _options?: unknown) {
+  constructor() {
     FakeWorker.instances.push(this);
   }
   postMessage(m: unknown): void {

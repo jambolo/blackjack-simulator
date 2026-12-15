@@ -114,7 +114,6 @@ export function SimulationResults({ stats, rules, simulationConfig, onNotify }: 
     }
   };
 
-  const winRate = stats.winRate;
   const resolvedHands = stats.wins + stats.losses + stats.pushes;
   const handPercent = (count: number) => (resolvedHands > 0 ? (count / resolvedHands) * 100 : 0);
   const roundPercent = (count: number) => (stats.totalHands > 0 ? (count / stats.totalHands) * 100 : 0);

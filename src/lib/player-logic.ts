@@ -19,30 +19,20 @@ export class PlayerLogic {
   }
 
   /**
-   * Initialize the strategy for this ruleset (public method)
-   */
-  initialize(): void {
-    this.strategy = StrategyManager.getStrategy(this.rules);
-  }
-
-  /**
    * Plays all player hands according to basic strategy
    * @param playerHand The initial player hand
    * @param dealerUpCard The dealer's up card value (ace = 11)
    * @param deck The deck to deal cards from
    * @param cardCounter The card counter to track dealt cards
-   * @param canSplit Whether splitting is allowed (default: true)
-   * @param splitCount Current number of splits (default: 0)
    * @returns Array of final player hands after all decisions
    */
   playPlayerHands(
     playerHand: Hand,
     dealerUpCard: number,
     deck: Deck,
-    cardCounter: HiLoCounter,
-    canSplit: boolean = true,
-    splitCount: number = 0
+    cardCounter: HiLoCounter
   ): Hand[] {
+    let splitCount = 0;
     const strategy = this.strategy;
     const rules = this.rules;
     const up = dealerUpCard;
@@ -59,7 +49,7 @@ export class PlayerLogic {
 
       const isPair = HandCalculator.canSplit(h.cards);
       const canSplitHand =
-        canSplit && isPair && splitCount < 3 &&
+        isPair && splitCount < 3 &&
         (h.cards[0].rank !== 'A' || !h.splitAces || rules.resplitAces);
       const canSurrender = !h.fromSplit && h.cards.length === 2 && rules.lateSurrender;
       const canDouble = h.cards.length === 2 && (!h.fromSplit || rules.doubleAfterSplit);
