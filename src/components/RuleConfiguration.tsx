@@ -18,9 +18,10 @@ import { BlackjackRules, VALID_PENETRATIONS, DEFAULT_RULES } from "@/lib/types";
 interface RuleConfigurationProps {
   rules: BlackjackRules;
   onRulesChange: (rules: BlackjackRules) => void;
+  disabled?: boolean;
 }
 
-export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationProps) {
+export function RuleConfiguration({ rules, onRulesChange, disabled = false }: RuleConfigurationProps) {
   const updateRule = <K extends keyof BlackjackRules>(key: K, value: BlackjackRules[K]) => {
     const newRules = { ...rules, [key]: value };
 
@@ -49,7 +50,7 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
             <SettingsIcon color="primary" />
             <Typography variant="h6">Game Rules Configuration</Typography>
           </Stack>
-          <Button variant="text" onClick={resetToDefaults}>
+          <Button variant="text" onClick={resetToDefaults} disabled={disabled}>
             Reset to Defaults
           </Button>
         </Stack>
@@ -71,6 +72,7 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
               <Select
                 labelId="deck-count-label"
                 id="deck-count"
+                disabled={disabled}
                 value={rules.deckCount}
                 label="Number of Decks"
                 onChange={(event) => updateRule('deckCount', Number(event.target.value) as 1 | 2 | 6)}
@@ -82,12 +84,13 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
             </FormControl>
 
             <FormControl fullWidth>
-              <InputLabel id="penetration-label">Deck Penetration</InputLabel>
+              <InputLabel id="penetration-label">Decks Left at Reshuffle</InputLabel>
               <Select
                 labelId="penetration-label"
                 id="penetration"
+                disabled={disabled}
                 value={rules.penetration}
-                label="Deck Penetration"
+                label="Decks Left at Reshuffle"
                 onChange={(event) => updateRule('penetration', Number(event.target.value) as 0.5 | 1 | 1.5 | 2)}
               >
                 {validPenetrations.map((penetration) => (
@@ -107,6 +110,7 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
               control={
                 <Switch
                   id="dealer-soft-17"
+                  disabled={disabled}
                   checked={rules.dealerHitsSoft17}
                   onChange={(_, checked) => updateRule('dealerHitsSoft17', checked)}
                 />
@@ -117,6 +121,7 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
               control={
                 <Switch
                   id="double-after-split"
+                  disabled={disabled}
                   checked={rules.doubleAfterSplit}
                   onChange={(_, checked) => updateRule('doubleAfterSplit', checked)}
                 />
@@ -127,6 +132,7 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
               control={
                 <Switch
                   id="resplit-aces"
+                  disabled={disabled}
                   checked={rules.resplitAces}
                   onChange={(_, checked) => updateRule('resplitAces', checked)}
                 />
@@ -137,6 +143,7 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
               control={
                 <Switch
                   id="hit-split-aces"
+                  disabled={disabled}
                   checked={rules.hitAfterSplitAces}
                   onChange={(_, checked) => updateRule('hitAfterSplitAces', checked)}
                 />
@@ -147,6 +154,7 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
               control={
                 <Switch
                   id="late-surrender"
+                  disabled={disabled}
                   checked={rules.lateSurrender}
                   onChange={(_, checked) => updateRule('lateSurrender', checked)}
                 />

@@ -255,17 +255,19 @@ The betting returns table applies this spread after the fact. Its single source 
 
 ## UI
 
-`App.tsx` holds the state: rules and shoe count (persisted with `useLocalStorage` under the keys `blackjack-rules` and `simulation-config`), the running flag, progress, final stats, timing, and the notification `Snackbar`.
+`App.tsx` holds the state: rules and shoe count (persisted with `useLocalStorage` under the keys `blackjack-rules` and `simulation-config`), the running flag, progress, final stats, timing, and the notification `Snackbar`. Stored values pass through `sanitizeRules` and `sanitizeSimulationConfig` (`src/lib/settings.ts`). At run start `App` captures a `RunSettings` snapshot, stores it with the final stats, and passes it to `SimulationResults` for "Strategy Used" and the JSON export. Rule and shoe-count controls are disabled while running.
 
 | Component | Role |
 | --- | --- |
-| `RuleConfiguration` | Rule controls; limits penetration to `VALID_PENETRATIONS` for the deck count |
+| `RuleConfiguration` | Rule controls; limits penetration (labelled "Decks Left at Reshuffle") to `VALID_PENETRATIONS` for the deck count |
 | `StrategyStatus` | Shows which chart `getStrategyData()` selects |
-| `SimulationConfiguration` | Shoe count (1 to 100,000,000); caption `Multi-threaded simulation using N workers` or `Single-threaded simulation (Web Workers unavailable)` |
+| `SimulationConfiguration` | Shoe count as free text, committed on blur or Enter, clamped to 1 to 100,000,000, with the message "Enter a whole number from 1 to 100,000,000" when invalid; caption `Multi-threaded simulation using N workers` or `Single-threaded simulation (Web Workers unavailable)` |
 | `SimulationProgress` | Progress bar plus live stats (hands, shoes, win rate, net) and `Multi-threaded processing on N workers` or `Single-threaded processing` |
 | `PerformanceStats` | Duration, hands per second, and number of workers (`Workers` tile) |
 | `SimulationResults` | Overview, outcomes, and actions tabs; JSON export |
-| `TrueCountWinRates` | Average win per hand by true count (lazy-loaded Recharts chart; bins with fewer than 10 hands omitted) |
+| `TrueCountWinRates` | Average win per hand by true count (lazy-loaded Recharts chart; bins with fewer than 10 hands omitted; `Count Range` shows the smallest to largest plotted true count; bins outside the display range are listed even when nothing is plotted) |
 | `BettingReturns` | Bet size and total returns per true count, with aggregated `≤ -3` and `≥ 9` tail columns; totals and the per-round average over all true counts |
 
-`main.tsx` wraps the app in an MUI `ThemeProvider` and a `react-error-boundary` `ErrorBoundary` that renders `ErrorFallback`.
+`main.tsx` wraps the app in an MUI `ThemeProvider` and a `react-error-boundary` `ErrorBoundary` that renders `ErrorFallback`, whose "Try Again" clears both storage keys before resetting.
+
+Typography uses the system font stack (no web fonts).

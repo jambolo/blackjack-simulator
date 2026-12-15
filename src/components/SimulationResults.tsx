@@ -1,5 +1,5 @@
 import { Box, Button, Card, CardContent, Paper, Tab, Tabs, Typography } from "@mui/material";
-import { SimulationStats, BlackjackRules } from "@/lib/types";
+import { SimulationStats, BlackjackRules, SimulationConfig } from "@/lib/types";
 import { lazy, ReactNode, Suspense, useState } from "react";
 import { TrendUp, TrendDown, Trophy, Download } from "@phosphor-icons/react";
 import { getStrategyData } from "@/lib/strategy-registry";
@@ -58,7 +58,7 @@ function MetricCard({
 interface SimulationResultsProps {
   stats: SimulationStats;
   rules?: BlackjackRules;
-  simulationConfig?: unknown;
+  simulationConfig?: SimulationConfig;
   onNotify?: (message: string, severity: "success" | "info" | "error") => void;
 }
 

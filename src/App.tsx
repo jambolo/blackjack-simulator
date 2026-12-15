@@ -11,6 +11,8 @@ import { BlackjackRules, SimulationConfig, SimulationStats, DEFAULT_RULES, DEFAU
 import { runSimulationMultiThreaded, getEffectiveWorkerCount, isMultiThreadedSupported } from "@/lib/multi-threaded-simulator";
 import { Play, Square } from "@phosphor-icons/react";
 import { useLocalStorage } from "@/hooks/use-local-storage";
+import { RULES_STORAGE_KEY, SIMULATION_CONFIG_STORAGE_KEY, sanitizeRules, sanitizeSimulationConfig } from "@/lib/settings";
+import type { RunSettings } from "@/lib/settings";
 
 type NoticeSeverity = "success" | "info" | "error";
 
@@ -21,12 +23,12 @@ interface NoticeState {
 }
 
 function App() {
-  const [rules, setRules] = useLocalStorage<BlackjackRules>('blackjack-rules', DEFAULT_RULES);
-  const [simulationConfig, setSimulationConfig] = useLocalStorage<SimulationConfig>('simulation-config', DEFAULT_SIMULATION_CONFIG);
+  const [rules, setRules] = useLocalStorage<BlackjackRules>(RULES_STORAGE_KEY, DEFAULT_RULES, sanitizeRules);
+  const [simulationConfig, setSimulationConfig] = useLocalStorage<SimulationConfig>(SIMULATION_CONFIG_STORAGE_KEY, DEFAULT_SIMULATION_CONFIG, sanitizeSimulationConfig);
   const [isSimulating, setIsSimulating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentStats, setCurrentStats] = useState<SimulationStats | null>(null);
-  const [finalStats, setFinalStats] = useState<SimulationStats | null>(null);
+  const [finalResult, setFinalResult] = useState<{ stats: SimulationStats; settings: RunSettings } | null>(null);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const [runWorkerCount, setRunWorkerCount] = useState(1);
@@ -60,22 +62,23 @@ function App() {
     setIsSimulating(true);
     setProgress(0);
     setCurrentStats(null);
-    setFinalStats(null);
+    setFinalResult(null);
+    const settings: RunSettings = { rules: { ...rules }, simulationConfig: { ...simulationConfig } };
     setSimulationStartTime(Date.now());
     setSimulationEndTime(null);
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
     setAbortController(controller);
-    setRunWorkerCount(getEffectiveWorkerCount(simulationConfig.shoeCount));
+    setRunWorkerCount(getEffectiveWorkerCount(settings.simulationConfig.shoeCount));
     setRunIsMultiThreaded(isMultiThreadedSupported());
 
     try {
       showNotice("Starting blackjack simulation...", "info");
 
       const stats = await runSimulationMultiThreaded(
-        rules,
-        simulationConfig.shoeCount,
+        settings.rules,
+        settings.simulationConfig.shoeCount,
         (progressPercent, stats) => {
           if (controller.signal.aborted) return;
           setProgress(progressPercent);
@@ -89,10 +92,10 @@ function App() {
       );
 
       if (!controller.signal.aborted) {
-        setFinalStats(stats);
+        setFinalResult({ stats, settings });
         setProgress(100);
         setSimulationEndTime(Date.now());
-        const shoeCount = simulationConfig.shoeCount;
+        const shoeCount = settings.simulationConfig.shoeCount;
         showNotice(
           `Simulation complete. Played ${stats.totalHands.toLocaleString()} hands across ${stats.totalShoes.toLocaleString()} shoes (${shoeCount.toLocaleString()} requested).`,
           "success"
@@ -113,7 +116,7 @@ function App() {
   };
 
   const effectiveWorkers = getEffectiveWorkerCount(simulationConfig.shoeCount);
-  const simulationComplete = finalStats && !isSimulating;
+  const simulationComplete = finalResult && !isSimulating;
 
   return (
     <Box sx={{ minHeight: "100vh", py: 6 }}>
@@ -138,6 +141,7 @@ function App() {
             <RuleConfiguration
               rules={rules}
               onRulesChange={setRules}
+              disabled={isSimulating}
             />
             <StrategyStatus rules={rules} />
           </Box>
@@ -175,6 +179,7 @@ function App() {
               <SimulationConfiguration
                 simulationConfig={simulationConfig}
                 onSimulationConfigChange={setSimulationConfig}
+                disabled={isSimulating}
               />
             </CardContent>
           </Card>
@@ -194,17 +199,17 @@ function App() {
               <PerformanceStats
                 startTime={simulationStartTime || undefined}
                 endTime={simulationEndTime || undefined}
-                totalHands={finalStats.totalHands}
+                totalHands={finalResult.stats.totalHands}
                 isMultiThreaded={runIsMultiThreaded}
                 workerCount={runWorkerCount}
               />
               <SimulationResults
-                stats={finalStats}
-                rules={rules}
-                simulationConfig={simulationConfig}
+                stats={finalResult.stats}
+                rules={finalResult.settings.rules}
+                simulationConfig={finalResult.settings.simulationConfig}
                 onNotify={(message, severity) => showNotice(message, severity)}
               />
-              <BettingReturns trueCountStats={finalStats.trueCountStats} />
+              <BettingReturns trueCountStats={finalResult.stats.trueCountStats} />
             </Stack>
           )}
         </Stack>

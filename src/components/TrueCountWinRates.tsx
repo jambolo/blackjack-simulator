@@ -6,6 +6,22 @@ interface TrueCountWinRatesProps {
   trueCountStats: Record<number, TrueCountStats>;
 }
 
+// Custom tooltip for average win per hand
+function AvgWinTooltip({ active, payload, label }: any) {
+  if (active && payload && payload.length) {
+    const data = payload[0].payload;
+    return (
+      <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 1, p: 1.5, boxShadow: 2 }}>
+        <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.75 }}>{`True Count: ${label}`}</Typography>
+        <Typography variant="body2" sx={{ color: "primary.main" }}>{`Avg Win/Hand: ${data.avgWinPerHand.toFixed(4)}`}</Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>{`Hands: ${data.hands.toLocaleString()}`}</Typography>
+        <Typography variant="body2" sx={{ color: "secondary.main" }}>{`Win Rate: ${data.winRate.toFixed(2)}%`}</Typography>
+      </Box>
+    );
+  }
+  return null;
+}
+
 export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
   // Ensure we have valid data
   const safeStats = trueCountStats || {};
@@ -30,34 +46,6 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
     item.trueCount <= 8
   );
 
-  // Fixed Y-axis range
-  const yAxisMin = -0.2;
-  const yAxisMax = 0.2;
-
-  // Determine if any values are outside the range
-  const hasOutOfRangeValues = allData.some(item =>
-    item.avgWinPerHand < -0.2 ||
-    item.avgWinPerHand > 0.2 ||
-    item.trueCount < -8 ||
-    item.trueCount > 8
-  );
-
-  // Custom tooltip for average win per hand
-  const AvgWinTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      const data = payload[0].payload;
-      return (
-        <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 1, p: 1.5, boxShadow: 2 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.75 }}>{`True Count: ${label}`}</Typography>
-          <Typography variant="body2" sx={{ color: "primary.main" }}>{`Avg Win/Hand: ${data.avgWinPerHand.toFixed(4)}`}</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>{`Hands: ${data.hands.toLocaleString()}`}</Typography>
-          <Typography variant="body2" sx={{ color: "secondary.main" }}>{`Win Rate: ${data.winRate.toFixed(2)}%`}</Typography>
-        </Box>
-      );
-    }
-    return null;
-  };
-
   // Calculate some summary statistics
   const totalHands = chartData.reduce((sum, item) => sum + item.hands, 0);
   const bestCount = chartData.length > 0 ? chartData.reduce((best, item) =>
@@ -66,10 +54,6 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
   const worstCount = chartData.length > 0 ? chartData.reduce((worst, item) =>
     item.avgWinPerHand < worst.avgWinPerHand ? item : worst
   ) : { trueCount: 0, avgWinPerHand: 0, hands: 0 };
-
-  // Find the range for better display - fixed to show all quadrants
-  const minCount = -8;
-  const maxCount = 8;
 
   // Identify values outside the allowed range
   const outOfRangeValues = allData.filter(d =>
@@ -114,44 +98,44 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
               <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: "grey.100" }}>
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>Count Range</Typography>
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                  {chartData.length > 0 ? `${minCount} to ${maxCount}` : 'No data'}
+                  {chartData.length > 0 ? `${chartData[0].trueCount} to ${chartData[chartData.length - 1].trueCount}` : 'No data'}
                 </Typography>
               </Box>
             </Box>
+          </Box>
+        )}
 
-            {hasOutOfRangeValues && (
-              <Box sx={{ p: 1.5, borderRadius: 1, border: 1, borderColor: "divider", bgcolor: "rgba(184,138,42,0.08)" }}>
-                <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
-                  Values Outside Display Range (not shown on graph)
-                </Typography>
-                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-                  {outOfRangeValues.map(item => (
-                    <Box
-                      key={item.trueCount}
-                      sx={{
-                        px: 1,
-                        py: 0.5,
-                        borderRadius: 1,
-                        fontSize: 12,
-                        fontWeight: 600,
-                        bgcolor: item.avgWinPerHand < -0.2
-                          ? "rgba(211,47,47,0.12)"
-                          : item.avgWinPerHand > 0.2
-                            ? "rgba(46,125,50,0.12)"
-                            : "rgba(0,0,0,0.05)",
-                        color: item.avgWinPerHand < -0.2
-                          ? "error.main"
-                          : item.avgWinPerHand > 0.2
-                            ? "success.main"
-                            : "text.secondary",
-                      }}
-                    >
-                      TC {item.trueCount}: {item.avgWinPerHand.toFixed(4)}
-                    </Box>
-                  ))}
+        {outOfRangeValues.length > 0 && (
+          <Box sx={{ mb: 3, p: 1.5, borderRadius: 1, border: 1, borderColor: "divider", bgcolor: "rgba(184,138,42,0.08)" }}>
+            <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
+              Values Outside Display Range (not shown on graph)
+            </Typography>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+              {outOfRangeValues.map(item => (
+                <Box
+                  key={item.trueCount}
+                  sx={{
+                    px: 1,
+                    py: 0.5,
+                    borderRadius: 1,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    bgcolor: item.avgWinPerHand < -0.2
+                      ? "rgba(211,47,47,0.12)"
+                      : item.avgWinPerHand > 0.2
+                        ? "rgba(46,125,50,0.12)"
+                        : "rgba(0,0,0,0.05)",
+                    color: item.avgWinPerHand < -0.2
+                      ? "error.main"
+                      : item.avgWinPerHand > 0.2
+                        ? "success.main"
+                        : "text.secondary",
+                  }}
+                >
+                  TC {item.trueCount}: {item.avgWinPerHand.toFixed(4)}
                 </Box>
-              </Box>
-            )}
+              ))}
+            </Box>
           </Box>
         )}
 
@@ -212,4 +196,4 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
       </CardContent>
     </Card>
   );
-}
+}

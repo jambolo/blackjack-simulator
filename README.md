@@ -33,7 +33,7 @@ In **Game Rules Configuration**:
 | Setting | Options | Meaning |
 | --- | --- | --- |
 | Number of Decks | 1, 2, 6 | Decks in the shoe |
-| Deck Penetration | ½ to 2 decks, depending on deck count | How many decks are left when the shoe is reshuffled |
+| Decks Left at Reshuffle | ½ to 2 decks, depending on deck count | How many decks are left undealt when the shoe is reshuffled |
 | Dealer Hits Soft 17 | on/off | H17 when on, S17 when off |
 | Double After Split (DAS) | on/off | Allow doubling on split hands |
 | Resplit Aces (RSA) | on/off | Allow splitting aces again |
@@ -44,15 +44,15 @@ Fixed rules: the dealer peeks for blackjack (American style), you can split up t
 
 **Active Strategy** shows which basic strategy chart will be used. Charts exist for H17 and S17, each with and without late surrender. All charts assume DAS.
 
-Rules are saved in your browser and restored on your next visit. **Reset to Defaults** restores 6 decks, 2-deck penetration, H17, DAS, no surrender.
+Rules and shoe count are saved in your browser and restored on your next visit. Invalid or unrecognised saved values fall back to the defaults, and **Try Again** on the error screen clears saved settings. **Reset to Defaults** restores 6 decks, 2 decks left at reshuffle, H17, DAS, no surrender.
 
 ### 2. Choose how many shoes to run
 
-Enter a shoe count from 1 to 100,000,000 under **Simulation Configuration**. More shoes give more precise results but take longer. 100,000 shoes is a good starting point.
+Enter a shoe count from 1 to 100,000,000 under **Simulation Configuration**. More shoes give more precise results but take longer. 100,000 shoes is a good starting point. The value is applied when the field loses focus or Enter is pressed; out-of-range values are clamped to 1..100,000,000.
 
 ### 3. Run the simulation
 
-Click **Start Simulation**. A progress bar tracks the run; click **Stop** to cancel it.
+Click **Start Simulation**. A progress bar tracks the run; click **Stop** to cancel it. The rule and shoe-count controls are locked while a run is in progress.
 
 ### 4. Read the results
 
@@ -79,7 +79,7 @@ Win rate excludes pushes. Each split hand counts as a separate win, loss, or pus
 
 ### 5. Export
 
-Click **Export JSON** to download the rules, shoe count, strategy name, and full statistics.
+Click **Export JSON** to download the rules and shoe count the run used (not the current settings), the strategy name, and full statistics. **Strategy Used** likewise shows the run's strategy.
 
 ## Interpreting results
 

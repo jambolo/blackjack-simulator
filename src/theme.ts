@@ -18,7 +18,7 @@ export const appTheme = createTheme({
     borderRadius: 10,
   },
   typography: {
-    fontFamily: '"Public Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif',
+    fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     h4: {
       fontWeight: 700,
     },

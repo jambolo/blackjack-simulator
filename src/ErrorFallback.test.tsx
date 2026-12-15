@@ -36,6 +36,19 @@ describe('ErrorFallback', () => {
     expect(reset).toHaveBeenCalledTimes(1);
   });
 
+  it('clears saved settings before resetting on Try Again', () => {
+    localStorage.setItem('blackjack-rules', '{"deckCount":1}');
+    localStorage.setItem('simulation-config', '{"shoeCount":5}');
+    let seen: Array<string | null> = [];
+    const reset = vi.fn(() => {
+      seen = [localStorage.getItem('blackjack-rules'), localStorage.getItem('simulation-config')];
+    });
+    renderFallback(new Error('boom'), reset);
+    fireEvent.click(screen.getByRole('button', { name: /Try Again/ }));
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([null, null]);
+  });
+
   it('styles the Error Details heading with secondary text colour', () => {
     renderFallback(new Error('boom'));
     expect(window.getComputedStyle(screen.getByText('Error Details')).color).toBe('rgba(0, 0, 0, 0.6)');

@@ -1,15 +1,35 @@
+import { useEffect, useState } from "react";
 import { Stack, TextField, Typography } from "@mui/material";
-import { SimulationConfig, DEFAULT_SIMULATION_CONFIG } from "@/lib/types";
+import { SimulationConfig } from "@/lib/types";
+import { clampShoeCount } from "@/lib/settings";
 
 interface SimulationConfigurationProps {
   simulationConfig: SimulationConfig;
   onSimulationConfigChange: (config: SimulationConfig) => void;
+  disabled?: boolean;
 }
 
-export function SimulationConfiguration({ simulationConfig, onSimulationConfigChange }: SimulationConfigurationProps) {
-  const updateSimulationConfig = <K extends keyof SimulationConfig>(key: K, value: SimulationConfig[K]) => {
-    onSimulationConfigChange({ ...simulationConfig, [key]: value });
+export function SimulationConfiguration({ simulationConfig, onSimulationConfigChange, disabled = false }: SimulationConfigurationProps) {
+  const [text, setText] = useState(String(simulationConfig.shoeCount));
+
+  useEffect(() => setText(String(simulationConfig.shoeCount)), [simulationConfig.shoeCount]);
+
+  const commit = () => {
+    const t = text.trim();
+    const n = Number(t);
+    if (t === "" || !Number.isFinite(n)) {
+      setText(String(simulationConfig.shoeCount));
+      return;
+    }
+    const c = clampShoeCount(n);
+    setText(String(c));
+    if (c !== simulationConfig.shoeCount) {
+      onSimulationConfigChange({ ...simulationConfig, shoeCount: c });
+    }
   };
+
+  const trimmed = text.trim();
+  const valid = /^\d+$/.test(trimmed) && Number(trimmed) >= 1 && Number(trimmed) <= 100000000;
 
   return (
     <Stack spacing={1.5}>
@@ -18,11 +38,14 @@ export function SimulationConfiguration({ simulationConfig, onSimulationConfigCh
           label="Number of Shoes to Simulate"
           type="number"
           slotProps={{ htmlInput: { min: 1, max: 100000000, step: 1 } }}
-          value={simulationConfig.shoeCount}
-          onChange={(e) => {
-            const value = parseInt(e.target.value) || DEFAULT_SIMULATION_CONFIG.shoeCount;
-            const clampedValue = Math.max(1, Math.min(100000000, value));
-            updateSimulationConfig('shoeCount', clampedValue);
+          value={text}
+          disabled={disabled}
+          error={!valid}
+          helperText={valid ? undefined : "Enter a whole number from 1 to 100,000,000"}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
           }}
           fullWidth
         />

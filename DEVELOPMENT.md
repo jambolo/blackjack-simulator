@@ -137,7 +137,7 @@ There are three layers:
 3. Implement it in `DealerLogic`, `PlayerLogic`, or `BlackjackGame.calculateResults`.
 4. If the rule changes basic strategy, add matching strategy files (next section) and extend the key in `getStrategyData()` and `StrategyManager.getCacheKey()`.
 
-Saved rules in users' localStorage won't have the new field. Handle `undefined` or merge with `DEFAULT_RULES`.
+Stored rules pass through `sanitizeRules` in `src/lib/settings.ts`, which keeps each `DEFAULT_RULES` key whose stored type matches and fills missing keys from `DEFAULT_RULES`. A field with restricted values (enum/union) needs an explicit check there plus a test in `src/lib/settings.test.ts`.
 
 ### Add a strategy
 

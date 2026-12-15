@@ -60,50 +60,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 
 ## UI
 
-### UI-05 Results and export use current rules, not the rules of the run
-- sev: S2
-- ev: [read]
-- where: `src/App.tsx:186-187`; `src/components/SimulationResults.tsx:90-99`
-- problem: `SimulationResults` receives live `rules` and `simulationConfig`. Changing a rule after (or during) a run changes "Strategy Used" and the exported `rules`/`simulationConfig` for existing results.
-- fix: snapshot `{ rules, simulationConfig }` at start and store it with the results; pass the snapshot to `SimulationResults`. Consider disabling `RuleConfiguration` and `SimulationConfiguration` while `isSimulating`.
-- docs: `README.md:82`
-
-### UI-06 Shoe-count field cannot be cleared or retyped
-- sev: S3
-- ev: [read]
-- where: `src/components/SimulationConfiguration.tsx:22-26`
-- problem: `parseInt(value) || 100000` runs on every keystroke. Clearing the field or typing `0` snaps to 100000; subsequent digits append to it.
-- fix: hold the raw string in local state; parse, clamp and commit on blur or Enter; show a validation error for out-of-range input.
-
-### UI-07 localStorage values are not validated
-- sev: S3
-- ev: [read]
-- where: `src/hooks/use-local-storage.ts:4-11`; consumers `src/App.tsx:25-26`, `:139`
-- problem: any stored JSON is trusted. Missing fields, wrong types, `null`, or a penetration not valid for the deck count flow into the simulation and UI. Example: stored `{}` for `simulation-config` makes `shoeCount.toLocaleString()` throw at `src/App.tsx:139`; the error boundary's "Try Again" re-renders the same state, so the app stays broken until storage is cleared.
-- fix: per-key sanitiser: merge with defaults, validate enums and types, enforce `VALID_PENETRATIONS[deckCount]`, clamp `shoeCount` to an integer in 1..100000000; fall back to defaults on failure. Have the error fallback's reset clear both keys.
-- docs: `DEVELOPMENT.md:123`
-
-### UI-11 `TrueCountWinRates` summary defects
-- sev: S4
-- ev: [read]
-- where: `src/components/TrueCountWinRates.tsx:34`, `:46`, `:71-72`, `:92`, `:117`
-- problem: "Count Range" always prints the constant "-8 to 8". The out-of-range list is inside the `totalHands > 0` block, so it is hidden when every bin is out of range. `AvgWinTooltip` is a component defined during render (remounts each render; the lint rule `react-hooks/static-components` is disabled). `yAxisMin`, `yAxisMax` unused.
-- fix: show the actual min/max plotted count; move the out-of-range block outside the guard; hoist the tooltip to module scope.
-
-### UI-13 Font mismatch and duplicate stylesheet
-- sev: S4
-- ev: [read]
-- where: `index.html:8-11`; `src/theme.ts:21`; `src/main.tsx:9`
-- problem: `index.html` loads Inter from Google Fonts; the theme asks for "Public Sans", which is never loaded, so neither font is used. `main.css` is linked in `index.html` and imported in `main.tsx`.
-- fix: load the font the theme names (or name the font that is loaded), preferably self-hosted to match the "runs locally" claim; remove one of the two `main.css` references.
-
-### UI-14 "Deck Penetration" label describes the opposite quantity
-- sev: S4
-- ev: [read]
-- where: `src/components/RuleConfiguration.tsx:85-97`; `src/lib/blackjack-engine.ts:51-57`; `src/lib/types.ts:3`
-- problem: the value is decks left undealt at reshuffle. "Penetration" conventionally means the portion dealt, so "2 Decks" reads as two decks dealt.
-- fix: relabel (for example "Cut card: decks undealt") or convert to true penetration. If the field is renamed, migrate stored rules (UI-07).
-
 ---
 
 ## BLD: build, tooling, tests
@@ -157,7 +113,6 @@ All `[read]`; `sev: S4`. Measure before and after; do not change behaviour.
 - ev: [read]
 - where and problem:
   - `README.md:10` "Plays every hand with the basic strategy chart that matches the selected rules": false for DAS off and 1/2 decks (SIM-10).
-  - `README.md:82` export contains "the rules": current rules, not the run's (UI-05).
   - `docs/DESIGN.md:234` lists three result tabs: there are four.
 - fix: correct each line, or fix the referenced issue and re-verify the sentence.
 

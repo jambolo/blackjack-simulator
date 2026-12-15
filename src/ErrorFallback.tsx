@@ -2,8 +2,19 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import type { FallbackProps } from "react-error-boundary";
 import { Alert, AlertTitle, Box, Button, Paper, Typography } from "@mui/material";
+import { RULES_STORAGE_KEY, SIMULATION_CONFIG_STORAGE_KEY } from "@/lib/settings";
 
 export const ErrorFallback = ({ error, resetErrorBoundary }: FallbackProps) => {
+  const handleTryAgain = () => {
+    try {
+      localStorage.removeItem(RULES_STORAGE_KEY);
+      localStorage.removeItem(SIMULATION_CONFIG_STORAGE_KEY);
+    } catch {
+      // Ignore storage failures.
+    }
+    resetErrorBoundary();
+  };
+
   return (
     <Box sx={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", p: 2 }}>
       <Box sx={{ width: "100%", maxWidth: 520 }}>
@@ -34,7 +45,7 @@ export const ErrorFallback = ({ error, resetErrorBoundary }: FallbackProps) => {
         </Paper>
 
         <Button
-          onClick={resetErrorBoundary}
+          onClick={handleTryAgain}
           fullWidth
           variant="outlined"
           startIcon={<RefreshIcon />}

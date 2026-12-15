@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material';
 import { appTheme } from '@/theme';
-import type { SimulationStats } from '@/lib/types';
+import { DEFAULT_RULES } from '@/lib/types';
+import type { BlackjackRules, SimulationConfig, SimulationStats } from '@/lib/types';
 import { SimulationResults } from './SimulationResults';
 
 afterEach(() => cleanup());
@@ -27,10 +28,19 @@ const stats: SimulationStats = {
   trueCountStats: {},
 };
 
-function renderResults() {
+function renderResults(
+  rules?: BlackjackRules,
+  simulationConfig?: SimulationConfig,
+  onNotify?: (message: string, severity: 'success' | 'info' | 'error') => void,
+) {
   return render(
     <ThemeProvider theme={appTheme}>
-      <SimulationResults stats={stats} />
+      <SimulationResults
+        stats={stats}
+        rules={rules}
+        simulationConfig={simulationConfig}
+        onNotify={onNotify}
+      />
     </ThemeProvider>,
   );
 }
@@ -72,5 +82,35 @@ describe('SimulationResults', () => {
     renderResults();
     fireEvent.click(screen.getByRole('tab', { name: 'Player Actions' }));
     expect(screen.queryByText('Hit/Stand')).toBeNull();
+  });
+
+  it('shows the strategy name derived from the rules prop', () => {
+    renderResults({ ...DEFAULT_RULES, lateSurrender: true });
+    expect(screen.getByText('Strategy Used:').parentElement!.textContent).toContain(
+      'Basic Strategy - H17, DAS, LS',
+    );
+  });
+
+  it('exports the props passed in as JSON', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:test');
+    URL.revokeObjectURL = vi.fn();
+    const rules = { ...DEFAULT_RULES, lateSurrender: true };
+    const onNotify = vi.fn();
+    renderResults(rules, { shoeCount: 500 } as unknown as SimulationConfig, onNotify);
+    fireEvent.click(screen.getByText('Export JSON'));
+    const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
+    const data = JSON.parse(await blob.text());
+    expect(data.strategy).toBe('Basic Strategy - H17, DAS, LS');
+    expect(data.rules).toEqual(rules);
+    expect(data.simulationConfig).toEqual({ shoeCount: 500 });
+    expect(data.results.totalHands).toBe(stats.totalHands);
+    expect(onNotify).toHaveBeenCalledWith('Results exported successfully', 'success');
+  });
+
+  it('shows Unknown Strategy when no rules are passed', () => {
+    renderResults();
+    expect(screen.getByText('Strategy Used:').parentElement!.textContent).toContain(
+      'Unknown Strategy',
+    );
   });
 });
