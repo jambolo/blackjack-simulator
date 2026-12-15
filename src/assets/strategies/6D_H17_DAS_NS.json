@@ -1,11 +1,14 @@
 {
   "meta": {
-    "decks": [4,8],
+    "decks": [
+      4,
+      8
+    ],
     "peek_style": "American",
     "dealer_stands_on_soft_17": false,
     "double_after_split_allowed": true,
-    "surrender_allowed": true,
-    "surrender_type": "late"
+    "surrender_allowed": false,
+    "surrender_type": "none"
   },
   "dealer_upcards": [
     "2",
@@ -150,8 +153,8 @@
         "7": "H",
         "8": "H",
         "9": "H",
-        "10": "Rh",
-        "A": "Rh"
+        "10": "H",
+        "A": "H"
       },
       "16": {
         "2": "S",
@@ -161,9 +164,9 @@
         "6": "S",
         "7": "H",
         "8": "H",
-        "9": "Rh",
-        "10": "Rh",
-        "A": "Rh"
+        "9": "H",
+        "10": "H",
+        "A": "H"
       },
       "17": {
         "2": "S",
@@ -175,7 +178,7 @@
         "8": "S",
         "9": "S",
         "10": "S",
-        "A": "Rs"
+        "A": "S"
       },
       "18": {
         "2": "S",
@@ -419,7 +422,7 @@
         "8": "P",
         "9": "P",
         "10": "P",
-        "A": "Rp"
+        "A": "P"
       },
       "9": {
         "2": "P",
@@ -464,9 +467,6 @@
     "S": "Stand",
     "P": "Split",
     "Dh": "Double if possible, otherwise Hit",
-    "Ds": "Double if possible, otherwise Stand",
-    "Rh": "Surrender if possible, otherwise Hit",
-    "Rs": "Surrender if possible, otherwise Stand",
-    "Rp": "Surrender if possible, otherwise Split"
+    "Ds": "Double if possible, otherwise Stand"
   }
 }
