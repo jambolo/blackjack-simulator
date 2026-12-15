@@ -135,7 +135,7 @@ There are three layers:
 1. Add the field to `BlackjackRules` and `DEFAULT_RULES` in `src/lib/types.ts`. If it constrains penetration, update `VALID_PENETRATIONS`.
 2. Add a control in `src/components/RuleConfiguration.tsx`.
 3. Implement it in `DealerLogic`, `PlayerLogic`, or `BlackjackGame.calculateResults`.
-4. If the rule changes basic strategy, add matching strategy files (next section) and extend the key in `getStrategyData()` and `StrategyManager.getCacheKey()`.
+4. If the rule changes basic strategy, add a `meta` field and charts for every combination (next section), and extend the match in `selectChart()`, `UI_RULE_COMBINATIONS`, and `StrategyManager.getCacheKey()` (via `strategyCacheKey()`).
 
 Stored rules pass through `sanitizeRules` in `src/lib/settings.ts`, which keeps each `DEFAULT_RULES` key whose stored type matches and fills missing keys from `DEFAULT_RULES`. A field with restricted values (enum/union) needs an explicit check there plus a test in `src/lib/settings.test.ts`.
 
@@ -143,8 +143,8 @@ Stored rules pass through `sanitizeRules` in `src/lib/settings.ts`, which keeps 
 
 1. Add a JSON chart to `src/assets/strategies/` in the format described in [docs/DESIGN.md](docs/DESIGN.md#strategy-files).
 2. Define hard totals 5–21, soft totals 13–21, and pairs `2`–`10` and `A`, each for all ten upcards (`2`–`10`, `A`), using only `H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp` (`P` and `Rp` only in pair rows). `validateStrategyFile()` checks every chart when `strategy-registry.ts` loads; a defect throws.
-3. Import it in `src/lib/strategy-registry.ts` and add it to `STRATEGY_REGISTRY` under its key.
-4. Make sure `getStrategyData()` and `StrategyManager.getCacheKey()` can produce that key from the rules.
+3. Name the file `<1D|2D|6D>_<H17|S17>_<DAS|NDAS>_<LS|NS>.json`. Its `meta` must agree with the name (tested).
+4. Import it in `src/lib/strategy-registry.ts` and add it to `STRATEGY_CHARTS`. Selection is by `meta`; module load throws if any UI rule combination matches zero or several charts.
 5. Select matching rules in the UI and check that **Active Strategy** shows it.
 
 ### Change the betting spread

@@ -72,13 +72,13 @@ describe('App run handling', () => {
     expect(runMock.mock.calls[0][1]).toBe(100000);
     await screen.findByText('Strategy Used:');
     fireEvent.click(screen.getByLabelText('Late Surrender (LS)'));
-    expect(screen.getByText('Strategy Used:').parentElement!.textContent).toContain('Basic Strategy - H17, DAS, NS');
+    expect(screen.getByText('Strategy Used:').parentElement!.textContent).toContain('Basic Strategy - 4-8 decks, H17, DAS, NS');
     fireEvent.click(screen.getByText('Export JSON'));
     const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
     const exported = JSON.parse(await blob.text());
     expect(exported.rules.lateSurrender).toBe(false);
     expect(exported.simulationConfig).toEqual({ shoeCount: 100000 });
-    expect(JSON.stringify(exported)).toContain('Basic Strategy - H17, DAS, NS');
+    expect(JSON.stringify(exported)).toContain('Basic Strategy - 4-8 decks, H17, DAS, NS');
   });
 
   it('locks rule and shoe controls while running', () => {

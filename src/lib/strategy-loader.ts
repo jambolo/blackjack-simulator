@@ -1,5 +1,5 @@
 import { BlackjackRules } from './types';
-import { getStrategyData } from './strategy-registry';
+import { getStrategyData, strategyCacheKey } from './strategy-registry';
 
 // Chart action codes, kept verbatim from the strategy files
 export type StrategyAction = 'H' | 'S' | 'P' | 'Dh' | 'Ds' | 'Rh' | 'Rs' | 'Rp';
@@ -7,6 +7,7 @@ export type PlayerAction = 'hit' | 'stand' | 'double' | 'split' | 'surrender';
 
 export interface BasicStrategyData {
   name: string;
+  summary: string;
   hardTotals: Record<string, Record<string, StrategyAction>>;
   softTotals: Record<string, Record<string, StrategyAction>>;
   pairs: Record<string, Record<string, StrategyAction>>;
@@ -135,9 +136,7 @@ export class StrategyManager {
    * Generate a cache key based on rules
    */
   private static getCacheKey(rules: BlackjackRules): string {
-    const dealerRule = rules.dealerHitsSoft17 ? 'h17' : 's17';
-    const surrenderRule = rules.lateSurrender ? 'ls' : 'ns';
-    return `${dealerRule}-das-${surrenderRule}`;
+    return strategyCacheKey(rules);
   }
   
   /**

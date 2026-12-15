@@ -38,6 +38,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Gotchas
 
-- `getStrategyData()` ignores `deckCount` and `doubleAfterSplit`; an unknown key throws.
+- Strategy charts are selected by `meta` (`decks` range, `dealer_stands_on_soft_17`, `double_after_split_allowed`, `surrender_allowed`) in `selectChart()`; every UI rule combination must match exactly one chart or `strategy-registry.ts` throws at load. Chart files in `src/assets/strategies/` are owner-supplied: do not edit.
 - `penetration` is decks remaining at reshuffle, not a fraction of the shoe.
 - Worker count is `min(hardwareConcurrency || 4, 8, shoeCount)`; 1 (main thread) when `Worker` is unavailable.

@@ -1,12 +1,31 @@
 // Import strategy files as modules for build-time inclusion  
-import { BlackjackRules } from './types';
+import { BlackjackRules, DEFAULT_RULES } from './types';
 import type { BasicStrategyData, StrategyAction } from './strategy-loader';
 
-// Import the new strategy files
-import H17_DAS_LS from '@/assets/strategies/H17_DAS_LS.json';
-import H17_DAS_NS from '@/assets/strategies/H17_DAS_NS.json';
-import S17_DAS_LS from '@/assets/strategies/S17_DAS_LS.json';
-import S17_DAS_NS from '@/assets/strategies/S17_DAS_NS.json';
+import D1_H17_DAS_LS from '@/assets/strategies/1D_H17_DAS_LS.json';
+import D1_H17_DAS_NS from '@/assets/strategies/1D_H17_DAS_NS.json';
+import D1_H17_NDAS_LS from '@/assets/strategies/1D_H17_NDAS_LS.json';
+import D1_H17_NDAS_NS from '@/assets/strategies/1D_H17_NDAS_NS.json';
+import D1_S17_DAS_LS from '@/assets/strategies/1D_S17_DAS_LS.json';
+import D1_S17_DAS_NS from '@/assets/strategies/1D_S17_DAS_NS.json';
+import D1_S17_NDAS_LS from '@/assets/strategies/1D_S17_NDAS_LS.json';
+import D1_S17_NDAS_NS from '@/assets/strategies/1D_S17_NDAS_NS.json';
+import D2_H17_DAS_LS from '@/assets/strategies/2D_H17_DAS_LS.json';
+import D2_H17_DAS_NS from '@/assets/strategies/2D_H17_DAS_NS.json';
+import D2_H17_NDAS_LS from '@/assets/strategies/2D_H17_NDAS_LS.json';
+import D2_H17_NDAS_NS from '@/assets/strategies/2D_H17_NDAS_NS.json';
+import D2_S17_DAS_LS from '@/assets/strategies/2D_S17_DAS_LS.json';
+import D2_S17_DAS_NS from '@/assets/strategies/2D_S17_DAS_NS.json';
+import D2_S17_NDAS_LS from '@/assets/strategies/2D_S17_NDAS_LS.json';
+import D2_S17_NDAS_NS from '@/assets/strategies/2D_S17_NDAS_NS.json';
+import D6_H17_DAS_LS from '@/assets/strategies/6D_H17_DAS_LS.json';
+import D6_H17_DAS_NS from '@/assets/strategies/6D_H17_DAS_NS.json';
+import D6_H17_NDAS_LS from '@/assets/strategies/6D_H17_NDAS_LS.json';
+import D6_H17_NDAS_NS from '@/assets/strategies/6D_H17_NDAS_NS.json';
+import D6_S17_DAS_LS from '@/assets/strategies/6D_S17_DAS_LS.json';
+import D6_S17_DAS_NS from '@/assets/strategies/6D_S17_DAS_NS.json';
+import D6_S17_NDAS_LS from '@/assets/strategies/6D_S17_NDAS_LS.json';
+import D6_S17_NDAS_NS from '@/assets/strategies/6D_S17_NDAS_NS.json';
 
 // Strategy file format from the JSON files
 export interface StrategyFile {
@@ -27,9 +46,10 @@ export interface StrategyFile {
   legend: Record<string, string>;
 }
 
-// Simplified strategy data structure (type-safe)
-interface StrategyLookup {
-  [key: string]: BasicStrategyData;
+export interface StrategyChart {
+  file: string;
+  meta: StrategyFile['meta'];
+  data: BasicStrategyData;
 }
 
 const UPCARDS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
@@ -89,56 +109,133 @@ function hitRow(): Record<string, StrategyAction> {
   return row;
 }
 
+function describe(
+  decks: string,
+  dealerStands17: boolean,
+  das: boolean,
+  surrender: boolean,
+): string {
+  return `${decks}, ${dealerStands17 ? 'S17' : 'H17'}, ${das ? 'DAS' : 'NDAS'}, ${surrender ? 'LS' : 'NS'}`;
+}
+
+function metaSummary(meta: StrategyFile['meta']): string {
+  const [lo, hi] = meta.decks;
+  let decks: string;
+  if (lo === 1 && hi === 1) decks = '1 deck';
+  else if (lo === hi) decks = `${lo} decks`;
+  else decks = `${lo}-${hi} decks`;
+  return describe(decks, meta.dealer_stands_on_soft_17, meta.double_after_split_allowed, meta.surrender_allowed);
+}
+
+function rulesSummary(rules: BlackjackRules): string {
+  return describe(
+    `${rules.deckCount} ${rules.deckCount === 1 ? 'deck' : 'decks'}`,
+    !rules.dealerHitsSoft17,
+    rules.doubleAfterSplit,
+    rules.lateSurrender,
+  );
+}
+
 /**
  * Converts a strategy file to our internal format (codes kept verbatim)
  */
 function convertStrategyFile(strategyFile: StrategyFile, label: string): BasicStrategyData {
   validateStrategyFile(strategyFile, label);
   const { meta, actions } = strategyFile;
-  const dealerRule = meta.dealer_stands_on_soft_17 ? 'S17' : 'H17';
-  const surrenderRule = meta.surrender_allowed ? 'LS' : 'NS';
-
-  const name = `Basic Strategy - ${dealerRule}, DAS, ${surrenderRule}`;
+  const summary = metaSummary(meta);
 
   return {
-    name,
+    name: `Basic Strategy - ${summary}`,
+    summary,
     hardTotals: { '4': hitRow(), ...copyRows(actions.hard) },
     softTotals: { '12': hitRow(), ...copyRows(actions.soft) },
     pairs: copyRows(actions.pair),
   };
 }
 
+function chart(file: string, json: unknown): StrategyChart {
+  const sf = json as StrategyFile;
+  return { file, meta: sf.meta, data: convertStrategyFile(sf, file) };
+}
+
+export const STRATEGY_CHARTS: readonly StrategyChart[] = [
+  chart('1D_H17_DAS_LS', D1_H17_DAS_LS),
+  chart('1D_H17_DAS_NS', D1_H17_DAS_NS),
+  chart('1D_H17_NDAS_LS', D1_H17_NDAS_LS),
+  chart('1D_H17_NDAS_NS', D1_H17_NDAS_NS),
+  chart('1D_S17_DAS_LS', D1_S17_DAS_LS),
+  chart('1D_S17_DAS_NS', D1_S17_DAS_NS),
+  chart('1D_S17_NDAS_LS', D1_S17_NDAS_LS),
+  chart('1D_S17_NDAS_NS', D1_S17_NDAS_NS),
+  chart('2D_H17_DAS_LS', D2_H17_DAS_LS),
+  chart('2D_H17_DAS_NS', D2_H17_DAS_NS),
+  chart('2D_H17_NDAS_LS', D2_H17_NDAS_LS),
+  chart('2D_H17_NDAS_NS', D2_H17_NDAS_NS),
+  chart('2D_S17_DAS_LS', D2_S17_DAS_LS),
+  chart('2D_S17_DAS_NS', D2_S17_DAS_NS),
+  chart('2D_S17_NDAS_LS', D2_S17_NDAS_LS),
+  chart('2D_S17_NDAS_NS', D2_S17_NDAS_NS),
+  chart('6D_H17_DAS_LS', D6_H17_DAS_LS),
+  chart('6D_H17_DAS_NS', D6_H17_DAS_NS),
+  chart('6D_H17_NDAS_LS', D6_H17_NDAS_LS),
+  chart('6D_H17_NDAS_NS', D6_H17_NDAS_NS),
+  chart('6D_S17_DAS_LS', D6_S17_DAS_LS),
+  chart('6D_S17_DAS_NS', D6_S17_DAS_NS),
+  chart('6D_S17_NDAS_LS', D6_S17_NDAS_LS),
+  chart('6D_S17_NDAS_NS', D6_S17_NDAS_NS),
+];
+
 /**
- * Strategy registry for fast lookup without network requests
- * Built from the imported strategy files
+ * Selects the single chart matching the rules. Throws on zero or multiple matches.
  */
-const STRATEGY_REGISTRY: StrategyLookup = {
-  'h17-das-ls': convertStrategyFile(H17_DAS_LS as StrategyFile, 'H17_DAS_LS'),
-  'h17-das-ns': convertStrategyFile(H17_DAS_NS as StrategyFile, 'H17_DAS_NS'),
-  's17-das-ls': convertStrategyFile(S17_DAS_LS as StrategyFile, 'S17_DAS_LS'),
-  's17-das-ns': convertStrategyFile(S17_DAS_NS as StrategyFile, 'S17_DAS_NS'),
-};
+export function selectChart(rules: BlackjackRules): StrategyChart {
+  const matches = STRATEGY_CHARTS.filter(
+    (c) =>
+      c.meta.decks[0] <= rules.deckCount &&
+      rules.deckCount <= c.meta.decks[1] &&
+      c.meta.dealer_stands_on_soft_17 === !rules.dealerHitsSoft17 &&
+      c.meta.double_after_split_allowed === rules.doubleAfterSplit &&
+      c.meta.surrender_allowed === rules.lateSurrender,
+  );
+  if (matches.length === 0) {
+    throw new Error(`No strategy chart for ${rulesSummary(rules)}`);
+  }
+  if (matches.length > 1) {
+    throw new Error(
+      `Multiple strategy charts for ${rulesSummary(rules)}: ${matches.map((m) => m.file).join(', ')}`,
+    );
+  }
+  return matches[0];
+}
+
+export function strategyCacheKey(rules: BlackjackRules): string {
+  return `${rules.deckCount}d-${rules.dealerHitsSoft17 ? 'h17' : 's17'}-${rules.doubleAfterSplit ? 'das' : 'ndas'}-${rules.lateSurrender ? 'ls' : 'ns'}`;
+}
+
+export const UI_RULE_COMBINATIONS: readonly BlackjackRules[] = ([1, 2, 6] as const).flatMap((deckCount) =>
+  [true, false].flatMap((dealerHitsSoft17) =>
+    [true, false].flatMap((doubleAfterSplit) =>
+      [true, false].map((lateSurrender) => ({
+        ...DEFAULT_RULES,
+        deckCount,
+        dealerHitsSoft17,
+        doubleAfterSplit,
+        lateSurrender,
+      })),
+    ),
+  ),
+);
+
+// Fail at import time if any UI rule combination has no chart or an ambiguous one.
+for (const rules of UI_RULE_COMBINATIONS) selectChart(rules);
 
 /**
  * Gets strategy data from the registry based on rules
  */
 export function getStrategyData(rules: BlackjackRules): BasicStrategyData {
-  // Create strategy key based on rules
-  const dealerRule = rules.dealerHitsSoft17 ? 'h17' : 's17';
-  const surrenderRule = rules.lateSurrender ? 'ls' : 'ns';
-  
-  // All strategies assume DAS (Double After Split) since that's what we have
-  const key = `${dealerRule}-das-${surrenderRule}`;
-  
-  const strategy = STRATEGY_REGISTRY[key];
-  
-  if (!strategy) {
-    throw new Error(`Unknown strategy key: ${key}`);
-  }
-
-  return strategy;
+  return selectChart(rules).data;
 }
 
 export function getAvailableStrategies(): string[] {
-  return Object.keys(STRATEGY_REGISTRY);
+  return STRATEGY_CHARTS.map((c) => c.file);
 }

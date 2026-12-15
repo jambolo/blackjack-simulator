@@ -43,15 +43,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 
 ## SIM: simulation core (`src/lib`)
 
-### SIM-10 Strategy selection ignores `doubleAfterSplit` and `deckCount`
-- sev: S2
-- ev: [read]
-- where: `src/lib/strategy-registry.ts:175-190`; `src/lib/strategy-loader.ts:254-258`; `src/components/StrategyStatus.tsx:10-20`; chart `meta.decks` is `[4, 8]`, `meta.double_after_split_allowed` is `true` in all four files
-- problem: key is `<h17|s17>-das-<ls|ns>` only. With DAS off or 1/2 decks the 4-8 deck DAS chart is used silently; `StrategyStatus` always shows "Loaded" and "DAS". An unknown key silently falls back to `s17-das-ns`. Results for those rule sets are not basic-strategy results.
-- fix (full): add NDAS charts and 1-deck / 2-deck charts; extend the key and `StrategyManager.getCacheKey`. NDAS differences for 4-8 decks: 2,2 and 3,3 vs 2-3 → H; 4,4 vs 5-6 → H; 6,6 vs 2 → H.
-- fix (minimum): compare `rules` with chart `meta` and show a warning chip in `StrategyStatus` and in results/export when they do not match; throw instead of silent fallback when the key is unknown.
-- docs: `README.md:10`, `docs/DESIGN.md:173`, `CLAUDE.md` Gotchas
-
 ---
 
 ## WRK: worker orchestration
@@ -112,7 +103,6 @@ All `[read]`; `sev: S4`. Measure before and after; do not change behaviour.
 - sev: S3
 - ev: [read]
 - where and problem:
-  - `README.md:10` "Plays every hand with the basic strategy chart that matches the selected rules": false for DAS off and 1/2 decks (SIM-10).
   - `docs/DESIGN.md:234` lists three result tabs: there are four.
 - fix: correct each line, or fix the referenced issue and re-verify the sentence.
 
@@ -120,5 +110,5 @@ All `[read]`; `sev: S4`. Measure before and after; do not change behaviour.
 - sev: S3
 - ev: [read]
 - where: `docs/DESIGN.md:240-252` (Known issues), `docs/DESIGN.md:107-115`, `:163-177`, `:203-221`; `README.md:76`; `CLAUDE.md` "Gotchas"; `DEVELOPMENT.md:132-134`
-- problem: these sections document current buggy behaviour as fact (SIM-01, SIM-02, SIM-03, SIM-05, SIM-07, SIM-08, SIM-09, WRK-01, WRK-03). `docs/DESIGN.md` Known issues omits SIM-04, SIM-06, SIM-10 (mentioned only in "Loading"), UI-05, UI-09.
+- problem: these sections document current buggy behaviour as fact (SIM-01, SIM-02, SIM-03, SIM-05, SIM-07, SIM-08, SIM-09, WRK-01, WRK-03). `docs/DESIGN.md` Known issues omits SIM-04, SIM-06, UI-05, UI-09.
 - fix: with each fix, remove the matching known-issue entry and update the description of the mechanism in the same change. Add entries for anything deferred. Delete this file's entry when the issue is closed.

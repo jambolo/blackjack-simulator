@@ -4,7 +4,7 @@
 - project-name: issue-fixes
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 7
+- current-milestone: 8
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -15,8 +15,8 @@
 | 4 | Run loop and workers | done | milestone/4-run-loop-workers (deleted) | 33346af | archive tag archive/issue-fixes-m4 |
 | 5 | Statistics and betting | done | milestone/5-statistics-betting (deleted) | d0a4f1d | archive tag archive/issue-fixes-m5 |
 | 6 | UI behaviour | done | milestone/6-ui-behaviour (deleted) | 3d1908c | archive tag archive/issue-fixes-m6 |
-| 7 | Strategy chart coverage | pending |  |  | Precondition: owner supplies 20 chart JSON files before this milestone starts |
-| 8 | Cleanup, strictness and docs | pending |  |  |  |
+| 7 | Strategy chart coverage | done | milestone/7-strategy-coverage (deleted) | 9fccfda | Charts supplied by owner in 6ca88e9 (4-8 deck files named 6D_*); archive tag archive/issue-fixes-m7 |
+| 8 | Cleanup, strictness and docs | in-progress | milestone/8-cleanup-docs |  |  |
 
 ## Events
 <!-- lead-developer appends: milestone | event (planned / phase N done / evaluated /
@@ -47,3 +47,8 @@ m6 | planned | planner: 95132 tokens, 33 tool uses, 353.8s
 m6 | phase 1 done | decomposer: 107253 tokens, 34 tool uses, 359.8s; supervisor: 58065 tokens, 27 tool uses, 424.1s (needs-human: manual behaviour check) + resume 28944 tokens, 3 tool uses, 12.4s; 10 steps, 0 retries
 m6 | evaluated | milestone DoD PASS 8/8; manual behaviour check confirmed by owner 2026-12-14
 m6 | merged | squash 3d1908c on develop; archive/issue-fixes-m6
+m7 | escalated | precondition: charts incomplete (2 missing, 4 -old extras); owner supplied full set in 6ca88e9 with 6D_ naming for 4-8 deck charts
+m7 | planned | planner: 75918 tokens, 25 tool uses, 249.2s
+m7 | phase 1 done | decomposer: 81806 tokens, 25 tool uses, 255.3s; supervisor: 42086 tokens, 17 tool uses, 248.3s (needs-human: manual strategy check) + resume 27745 tokens, 2 tool uses, 10.2s; 6 steps, 0 retries
+m7 | evaluated | milestone DoD PASS 7/7; manual strategy check first reported failing (stale dev server; jsdom repro by lead showed correct behaviour), then confirmed by owner 2026-12-14
+m7 | merged | squash 9fccfda on develop; archive/issue-fixes-m7

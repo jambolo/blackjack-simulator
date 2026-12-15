@@ -1,18 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import H17_DAS_LS from '@/assets/strategies/H17_DAS_LS.json';
-import H17_DAS_NS from '@/assets/strategies/H17_DAS_NS.json';
-import S17_DAS_LS from '@/assets/strategies/S17_DAS_LS.json';
-import S17_DAS_NS from '@/assets/strategies/S17_DAS_NS.json';
-import { getStrategyData, validateStrategyFile, StrategyFile } from './strategy-registry';
+import D6_H17_DAS_LS from '@/assets/strategies/6D_H17_DAS_LS.json';
+import {
+  getStrategyData,
+  validateStrategyFile,
+  StrategyFile,
+  STRATEGY_CHARTS,
+  UI_RULE_COMBINATIONS,
+  selectChart,
+} from './strategy-registry';
 import { resolveAction, StrategyManager, StrategyAction } from './strategy-loader';
-import { DEFAULT_RULES } from './types';
+import { DEFAULT_RULES, BlackjackRules } from './types';
 
-const copy = (): StrategyFile => JSON.parse(JSON.stringify(H17_DAS_LS)) as StrategyFile;
+const copy = (): StrategyFile => JSON.parse(JSON.stringify(D6_H17_DAS_LS)) as StrategyFile;
 
 describe('validateStrategyFile', () => {
-  it('accepts all four charts', () => {
-    for (const chart of [H17_DAS_LS, H17_DAS_NS, S17_DAS_LS, S17_DAS_NS]) {
-      expect(() => validateStrategyFile(chart as StrategyFile, 'chart')).not.toThrow();
+  it('accepts all 24 charts', () => {
+    const charts = import.meta.glob('/src/assets/strategies/*.json', { eager: true, import: 'default' });
+    const entries = Object.entries(charts);
+    expect(entries).toHaveLength(24);
+    for (const [path, json] of entries) {
+      const base = path.split('/').pop()!.replace(/\.json$/, '');
+      expect(() => validateStrategyFile(json as StrategyFile, base)).not.toThrow();
     }
   });
 
@@ -42,6 +50,79 @@ describe('getStrategyData', () => {
     expect(data.pairs['8']['A']).toBe('Rp');
     expect(data.softTotals['18']['2']).toBe('Ds');
     expect('surrender' in data).toBe(false);
+  });
+});
+
+describe('strategy registry', () => {
+  it('registers every chart on disk', () => {
+    const files = Object.keys(import.meta.glob('/src/assets/strategies/*.json'))
+      .map((p) => p.split('/').pop()!.replace(/\.json$/, ''))
+      .sort();
+    expect(files).toHaveLength(24);
+    expect(files).toEqual(STRATEGY_CHARTS.map((c) => c.file).sort());
+  });
+
+  it('file name agrees with meta for every chart', () => {
+    const decks: Record<string, [number, number]> = { '1D': [1, 1], '2D': [2, 2], '6D': [4, 8] };
+    for (const c of STRATEGY_CHARTS) {
+      const m = /^(1D|2D|6D)_(H17|S17)_(DAS|NDAS)_(LS|NS)$/.exec(c.file);
+      expect(m, c.file).not.toBeNull();
+      expect(c.meta.decks).toEqual(decks[m![1]]);
+      expect(c.meta.dealer_stands_on_soft_17).toBe(m![2] === 'S17');
+      expect(c.meta.double_after_split_allowed).toBe(m![3] === 'DAS');
+      expect(c.meta.surrender_allowed).toBe(m![4] === 'LS');
+    }
+  });
+
+  it('selects exactly one chart for all 24 UI rule combinations', () => {
+    expect(UI_RULE_COMBINATIONS).toHaveLength(24);
+    const files = new Set<string>();
+    for (const rules of UI_RULE_COMBINATIONS) {
+      const matches = STRATEGY_CHARTS.filter(
+        (c) =>
+          c.meta.decks[0] <= rules.deckCount &&
+          rules.deckCount <= c.meta.decks[1] &&
+          c.meta.dealer_stands_on_soft_17 === !rules.dealerHitsSoft17 &&
+          c.meta.double_after_split_allowed === rules.doubleAfterSplit &&
+          c.meta.surrender_allowed === rules.lateSurrender,
+      );
+      expect(matches).toHaveLength(1);
+      const chart = selectChart(rules);
+      expect(chart).toBe(matches[0]);
+      expect(getStrategyData(rules)).toBe(chart.data);
+      expect(chart.meta.dealer_stands_on_soft_17).toBe(!rules.dealerHitsSoft17);
+      expect(chart.meta.double_after_split_allowed).toBe(rules.doubleAfterSplit);
+      expect(chart.meta.surrender_allowed).toBe(rules.lateSurrender);
+      expect(chart.meta.decks[0]).toBeLessThanOrEqual(rules.deckCount);
+      expect(chart.meta.decks[1]).toBeGreaterThanOrEqual(rules.deckCount);
+      files.add(chart.file);
+    }
+    expect(files.size).toBe(24);
+  });
+
+  it('throws on uncovered rules', () => {
+    expect(() =>
+      selectChart({ ...DEFAULT_RULES, deckCount: 3 } as unknown as BlackjackRules),
+    ).toThrow(/No strategy chart for/);
+  });
+
+  it('derives exact names from meta', () => {
+    expect(getStrategyData({ ...DEFAULT_RULES, deckCount: 1 }).name).toBe(
+      'Basic Strategy - 1 deck, H17, DAS, NS',
+    );
+    const d = getStrategyData({
+      ...DEFAULT_RULES,
+      deckCount: 2,
+      dealerHitsSoft17: false,
+      doubleAfterSplit: false,
+      lateSurrender: true,
+    });
+    expect(d.name).toBe('Basic Strategy - 2 decks, S17, NDAS, LS');
+    expect(d.summary).toBe('2 decks, S17, NDAS, LS');
+    expect(getStrategyData(DEFAULT_RULES).name).toBe('Basic Strategy - 4-8 decks, H17, DAS, NS');
+    expect(getStrategyData({ ...DEFAULT_RULES, lateSurrender: true }).name).toBe(
+      'Basic Strategy - 4-8 decks, H17, DAS, LS',
+    );
   });
 });
 
@@ -75,5 +156,13 @@ describe('StrategyManager', () => {
     expect(s.getPairCode('8', 11)).toBe('Rp');
     expect(() => s.getTotalCode(25, false, 10)).toThrow();
     expect(() => s.getPairCode('J', 6)).toThrow();
+  });
+
+  it('keys the cache on the rules', () => {
+    StrategyManager.clearCache();
+    const base = StrategyManager.getStrategy(DEFAULT_RULES);
+    expect(StrategyManager.getStrategy({ ...DEFAULT_RULES, deckCount: 1 })).not.toBe(base);
+    expect(StrategyManager.getStrategy({ ...DEFAULT_RULES, doubleAfterSplit: false })).not.toBe(base);
+    expect(StrategyManager.getStrategy(DEFAULT_RULES)).toBe(base);
   });
 });

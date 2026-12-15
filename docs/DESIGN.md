@@ -162,19 +162,28 @@ Basic strategy charts live in `src/assets/strategies/` as JSON:
 
 - `hard` is keyed by total (5–21), `soft` by soft total (13–21), and `pair` by rank (`2`–`10`, `A`). Each maps a dealer upcard to an action code.
 - Action codes: `H` hit, `S` stand, `P` split, `Dh`/`Ds` double (otherwise hit/stand), and `Rh`/`Rs`/`Rp` surrender (otherwise hit/stand/split).
-- `meta` and `legend` are informational. `meta.dealer_stands_on_soft_17` and `meta.surrender_allowed` set the chart's display name. `meta.decks` isn't used.
+- `meta` selects the chart (decks range and the three booleans) and sets the display name; `legend` is informational.
 
-There are four charts, all for 4–8 decks with DAS: H17 and S17, each with late surrender (`LS`) and without (`NS`).
+There are 24 charts, named `<1D|2D|6D>_<H17|S17>_<DAS|NDAS>_<LS|NS>.json`. The prefix sets `meta.decks`:
+
+| Prefix | `meta.decks` |
+| --- | --- |
+| `1D` | `[1, 1]` |
+| `2D` | `[2, 2]` |
+| `6D` | `[4, 8]` (4-8 decks) |
+
+`meta.dealer_stands_on_soft_17` is true iff `S17`, `meta.double_after_split_allowed` iff `DAS`, `meta.surrender_allowed` iff `LS`. A test checks every file name agrees with its `meta` and that every file in the folder is registered.
 
 ### Loading
 
-1. `strategy-registry.ts` imports the JSON files at build time. Codes are kept verbatim (`H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp`).
+1. `strategy-registry.ts` imports all 24 charts at build time. Codes are kept verbatim (`H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp`).
 2. `validateStrategyFile(file, label)` checks every chart when the module loads. Hard rows 5–21, soft rows 13–21, and pair rows 2–10 and `A` must be present, and every row must have all ten upcards 2–10 and `A`. Hard and soft cells allow only `H`, `S`, `Dh`, `Ds`, `Rh`, `Rs`. Pair cells allow `H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp`. A defect throws an `Error` naming the chart, section, row, and upcard.
 3. After validation, always-hit rows are added for hard 4 and soft 12, the hands (2,2 and A,A) that cannot be split.
-4. `getStrategyData(rules)` picks a chart by key `<h17|s17>-das-<ls|ns>`, from `dealerHitsSoft17` and `lateSurrender`. An unknown key throws `Unknown strategy key: <key>`.
-5. `StrategyManager.getStrategy` caches one strategy per key. Load errors propagate to the caller.
+4. `selectChart(rules)` picks a chart by `meta`, never by file name: `meta.decks[0] <= deckCount <= meta.decks[1]`, `meta.dealer_stands_on_soft_17 === !dealerHitsSoft17`, `meta.double_after_split_allowed === doubleAfterSplit`, `meta.surrender_allowed === lateSurrender`. Zero matches throws `No strategy chart for ...`; more than one throws `Multiple strategy charts for ...`. There is no fallback. `getStrategyData(rules)` returns the selected chart's data. The display name is `Basic Strategy - <summary>` and the summary (`<decks>, <H17|S17>, <DAS|NDAS>, <LS|NS>`) comes from `meta`.
+5. At module load, every UI rule combination (`UI_RULE_COMBINATIONS`: 1, 2 and 6 decks x H17/S17 x DAS on/off x late surrender on/off = 24) is passed to `selectChart`. A gap or overlap throws at import.
+6. `StrategyManager.getStrategy` caches one strategy per key `<deckCount>d-<h17|s17>-<das|ndas>-<ls|ns>` (for example `6d-h17-das-ns`). Load errors propagate to the caller.
 
-The same 4–8 deck charts are used for 1- and 2-deck games, and the DAS chart is used even when `doubleAfterSplit` is off (the rule still controls whether doubling is allowed).
+`doubleAfterSplit` also controls whether doubling after a split is allowed in play.
 
 ### Lookups
 

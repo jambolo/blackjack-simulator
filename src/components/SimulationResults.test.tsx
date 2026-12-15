@@ -87,7 +87,7 @@ describe('SimulationResults', () => {
   it('shows the strategy name derived from the rules prop', () => {
     renderResults({ ...DEFAULT_RULES, lateSurrender: true });
     expect(screen.getByText('Strategy Used:').parentElement!.textContent).toContain(
-      'Basic Strategy - H17, DAS, LS',
+      'Basic Strategy - 4-8 decks, H17, DAS, LS',
     );
   });
 
@@ -100,7 +100,7 @@ describe('SimulationResults', () => {
     fireEvent.click(screen.getByText('Export JSON'));
     const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
     const data = JSON.parse(await blob.text());
-    expect(data.strategy).toBe('Basic Strategy - H17, DAS, LS');
+    expect(data.strategy).toBe('Basic Strategy - 4-8 decks, H17, DAS, LS');
     expect(data.rules).toEqual(rules);
     expect(data.simulationConfig).toEqual({ shoeCount: 500 });
     expect(data.results.totalHands).toBe(stats.totalHands);

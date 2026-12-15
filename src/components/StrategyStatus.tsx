@@ -11,12 +11,11 @@ export function StrategyStatus({ rules = DEFAULT_RULES }: StrategyStatusProps) {
   const strategyInfo = useMemo(() => {
     try {
       const strategyData = getStrategyData(rules);
-      const rulesSummary = `${rules.dealerHitsSoft17 ? 'H17' : 'S17'}, DAS, ${rules.lateSurrender ? 'LS' : 'NS'}`;
 
       return {
         loaded: true,
         name: strategyData.name,
-        rulesSummary,
+        rulesSummary: strategyData.summary,
         error: null
       };
     } catch (err) {
@@ -48,7 +47,7 @@ export function StrategyStatus({ rules = DEFAULT_RULES }: StrategyStatusProps) {
                 {strategyInfo.name}
               </Typography>
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                Rules: {strategyInfo.rulesSummary}
+                {`Rules: ${strategyInfo.rulesSummary}`}
               </Typography>
             </Box>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>

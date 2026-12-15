@@ -7,7 +7,7 @@ Everything runs locally in your browser. Simulations are spread across up to 8 W
 ## What it does
 
 - Simulates blackjack under configurable rules: deck count, penetration, dealer hits/stands on soft 17, double after split, resplit aces, hit split aces, and late surrender.
-- Plays every hand with the basic strategy chart that matches the selected rules.
+- Plays every hand with the basic strategy chart that matches the selected rules. Charts cover 1, 2 and 6 decks x H17/S17 x DAS/no DAS x surrender/no surrender.
 - Tracks the Hi-Lo running count and true count for every hand.
 - Reports house edge, win rate, hand outcomes, player actions, and results broken down by true count.
 - Models a simple count-based betting spread and shows the returns it would have produced.
@@ -42,7 +42,7 @@ In **Game Rules Configuration**:
 
 Fixed rules: the dealer peeks for blackjack (American style), you can split up to 4 hands, double on any first two cards, and blackjack pays 3:2.
 
-**Active Strategy** shows which basic strategy chart will be used. Charts exist for H17 and S17, each with and without late surrender. All charts assume DAS.
+**Active Strategy** shows the selected chart's name (decks, H17/S17, DAS/NDAS, LS/NS, all taken from the chart). There is one chart per combination of deck count, H17/S17, DAS and late surrender (24 charts).
 
 Rules and shoe count are saved in your browser and restored on your next visit. Invalid or unrecognised saved values fall back to the defaults, and **Try Again** on the error screen clears saved settings. **Reset to Defaults** restores 6 decks, 2 decks left at reshuffle, H17, DAS, no surrender.
 
