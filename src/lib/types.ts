@@ -25,6 +25,8 @@ export interface Hand {
   isBlackjack: boolean;
   doubled: boolean;
   surrendered: boolean;
+  fromSplit: boolean;
+  splitAces: boolean;
   bet: number;
 }
 

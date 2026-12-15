@@ -39,7 +39,7 @@ Defined in `src/lib/types.ts`.
 
 - **`BlackjackRules`**: `deckCount` (1, 2, 6), `penetration` (0.5–2 decks), `dealerHitsSoft17`, `doubleAfterSplit`, `resplitAces`, `hitAfterSplitAces`, `lateSurrender`. `VALID_PENETRATIONS` lists the penetrations allowed for each deck count.
 - **`Card`**: `suit`, `rank` (`A`, `2`–`10`, `J`, `Q`, `K`), and `value` (A = 11, face cards = 10).
-- **`Hand`**: cards, `total`, `soft`, `isBlackjack`, `doubled`, `surrendered`, and `bet` (in units of the initial bet).
+- **`Hand`**: cards, `total`, `soft`, `isBlackjack`, `doubled`, `surrendered`, `fromSplit` (the hand was produced by a split), `splitAces` (the split pair was aces), and `bet` (in units of the initial bet).
 - **`GameResult`**: the final player hands, the dealer hand, a per-hand outcome (`win`, `loss`, `push`, `blackjack`), and `netWin` for the round.
 - **`SimulationStats`**: totals for the run, plus `trueCountFrequency` and `trueCountStats` keyed by integer true count.
 - **`TrueCountStats`**: per-true-count hands, outcomes, `netWinnings`, `betAmount`, and `totalReturns`.
@@ -93,7 +93,7 @@ Clicking **Stop** aborts the `AbortController`. `MultiThreadedSimulator` termina
 3. **Deal.** Player, dealer, player, dealer. The dealer's first card is the upcard. All four cards are counted immediately, including the hole card.
 4. **Dealer peek.** If the dealer has blackjack, the round ends: a player blackjack pushes and anything else loses.
 5. **Player plays** each hand (see below).
-6. **Dealer plays** only if at least one player hand is neither busted nor surrendered. The dealer hits below 17, and hits soft 17 when `dealerHitsSoft17` is set.
+6. **Dealer plays** only if at least one player hand is neither busted, surrendered, nor a blackjack. The dealer hits below 17, and hits soft 17 when `dealerHitsSoft17` is set.
 7. **Settle** each hand (see below) and update statistics.
 
 ### Deck
@@ -102,15 +102,19 @@ Clicking **Stop** aborts the `AbortController`. `MultiThreadedSimulator` termina
 
 ### Hand values
 
-`HandCalculator.calculateHand()` counts every ace as 11, then converts aces to 1 while the total exceeds 21. A hand is soft if an ace is still counted as 11. Blackjack is any two-card hand with an ace and a ten-value card.
+`HandCalculator.calculateHand()` counts every ace as 11, then converts aces to 1 while the total exceeds 21. A hand is soft if an ace is still counted as 11. Blackjack is an ace and a ten-value card as a two-card hand that did not come from a split.
 
 ### Player decisions
 
-`PlayerLogic.playPlayerHands()` processes a list of hands, starting with the original one. For each hand that isn't busted, surrendered, or a blackjack:
+`PlayerLogic.playPlayerHands()` processes a list of hands, starting with the original one, with at most 3 splits (4 hands). For each hand:
 
-1. **Surrender**: only on the original hand's first two cards, when `lateSurrender` is on and the chart says surrender for that hard total.
-2. **Split**: if the two cards have equal value, the chart says split, fewer than 3 splits have been made (4 hands maximum), and (for aces after the first split) `resplitAces` is on. The second card moves to a new hand and each hand gets one new card. If aces were split and `hitAfterSplitAces` is off, the hand stands.
-3. **Hit, stand, or double**: looked up from the soft or hard chart. Doubling is allowed on any two-card hand, and on split hands only with `doubleAfterSplit`. A double doubles the bet, draws one card, and ends the hand.
+1. Skip the hand if it is busted, surrendered, or a blackjack.
+2. Work out the options. `canSplit` needs an equal-value pair, fewer than 3 splits, and (unless the hand is a split-ace hand) `resplitAces` for aces. `canSurrender` needs the original, non-split two-card hand and `lateSurrender`. `canDouble` needs two cards and either a hand not from a split or `doubleAfterSplit`.
+3. If the hand is a split-ace hand and `hitAfterSplitAces` is off, it gets exactly one card and stands. The exception is A,A when aces may be resplit and the pair chart says split. This applies to every split-ace hand.
+4. Pair chart first. If the hand is a pair and its code is `P` or `Rp`, resolve it. On split, the second card moves to a new hand, each hand gets one card, and the same hand is evaluated again, so it can be resplit. On surrender the hand is done. Otherwise fall through.
+5. Resolve the hard or soft chart code: surrender, double (doubles the bet, draws one card, ends the hand), hit (repeat), or stand.
+
+Surrender happens only on the original two-card hand, through `Rh` or `Rs` (hard chart) or `Rp` (pair chart). Soft rows contain no `R` code, so soft hands never surrender.
 
 Hitting repeats until the hand stands or busts, then the next hand is played.
 
@@ -162,19 +166,35 @@ There are four charts, all for 4–8 decks with DAS: H17 and S17, each with late
 
 ### Loading
 
-1. `strategy-registry.ts` imports the JSON files at build time and converts each with `convertStrategyFile()`:
-   - `Dh` and `Ds` become `D`; `Rh`, `Rs`, and `Rp` become `R`.
-   - A surrender table is extracted from the `hard` rows that contain `R…` codes.
-   - Rows for hard 4 and soft 12 are added as always-hit.
-2. `getStrategyData(rules)` picks a chart by key `<h17|s17>-das-<ls|ns>`, from `dealerHitsSoft17` and `lateSurrender`. Unknown keys fall back to `s17-das-ns`.
-3. `loadBasicStrategy()` turns the tables into nested `Map`s keyed by total (or rank) and dealer upcard value (A = 11).
-4. `StrategyManager` caches one `OptimizedBasicStrategy` per key, so each worker converts each chart once.
+1. `strategy-registry.ts` imports the JSON files at build time. Codes are kept verbatim (`H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp`).
+2. `validateStrategyFile(file, label)` checks every chart when the module loads. Hard rows 5–21, soft rows 13–21, and pair rows 2–10 and `A` must be present, and every row must have all ten upcards 2–10 and `A`. Hard and soft cells allow only `H`, `S`, `Dh`, `Ds`, `Rh`, `Rs`. Pair cells allow `H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp`. A defect throws an `Error` naming the chart, section, row, and upcard.
+3. After validation, always-hit rows are added for hard 4 and soft 12, the hands (2,2 and A,A) that cannot be split.
+4. `getStrategyData(rules)` picks a chart by key `<h17|s17>-das-<ls|ns>`, from `dealerHitsSoft17` and `lateSurrender`. An unknown key throws `Unknown strategy key: <key>`.
+5. `StrategyManager.getStrategy` caches one strategy per key. Load errors propagate to the caller.
 
 The same 4–8 deck charts are used for 1- and 2-deck games, and the DAS chart is used even when `doubleAfterSplit` is off (the rule still controls whether doubling is allowed).
 
 ### Lookups
 
-`OptimizedBasicStrategy` answers three questions: `shouldSurrender()`, `shouldSplitPair()`, and `shouldHit()` (returning hit, stand, or double). A `D` that can't be taken becomes a hit. Missing entries fall back to simple rules (for example, hit hard 8 or less, stand on 17 or more). If no chart loads at all, `PlayerLogic` falls back to a hard-coded approximate basic strategy.
+`strategy-loader.ts` exposes two raw lookups:
+
+- `getPairCode(pairRank, upcard)` returns the pair-chart code. Ten-value ranks (`10`, `J`, `Q`, `K`) are normalised to `10` with `HandCalculator.pairRank`.
+- `getTotalCode(total, soft, upcard)` returns the hard- or soft-chart code.
+
+`resolveAction(code, canDouble, canSurrender, canSplit)` turns a code into an action:
+
+| Code | Action |
+| --- | --- |
+| `H` | Hit |
+| `S` | Stand |
+| `Dh` | Double, else hit |
+| `Ds` | Double, else stand |
+| `Rh` | Surrender, else hit |
+| `Rs` | Surrender, else stand |
+| `P` | Split, else fall through to the hard or soft chart |
+| `Rp` | Surrender, else split, else fall through to the hard or soft chart |
+
+A missing row or cell throws; there are no fallbacks.
 
 ## Card counting
 
@@ -243,10 +263,6 @@ These are current behaviors that differ from what the UI or a casino would do:
 
 - **Bet size mismatch.** `totalReturns` is computed in the worker with `BlackjackGame.calculateBetSize()`, which bets the true count with no cap. The `betAmount` shown in the table comes from `calculateBetSize()` in `multi-threaded-simulator.ts`, which caps at 8. For true counts of 5 and above, the table shows a bet of 8 but returns are computed with a bet equal to the true count.
 - **"Standard deviation"** is \|net\| ÷ √n, not the standard deviation of per-round results.
-- **Split blackjacks.** An ace and a ten-value card after a split is treated as a blackjack and paid 3:2.
-- **`Ds` with three or more cards** hits instead of standing, because `Ds` is collapsed to `D` and an unavailable double becomes a hit.
-- **First hand never resplits.** After a split, the original hand plays its next action in the same pass, so a new pair there isn't split again. Hands created by a split can be resplit.
-- **Hit after split aces** is only blocked on the original hand. The second ace hand can still hit.
 - **Shoe count.** A worker stops as soon as its shoe counter reaches the target, after playing one round of the final shoe. Each worker's last shoe is barely played.
 - **No live statistics.** Progress messages carry partial stats, but they're replaced with empty stats before reaching the UI.
 - **Fallback re-runs everything** on the main thread if any worker fails, which freezes the UI and can't be cancelled.

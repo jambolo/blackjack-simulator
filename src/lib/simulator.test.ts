@@ -13,6 +13,8 @@ function hand(total: number, opts: Partial<Hand> = {}): Hand {
     isBlackjack: false,
     doubled: false,
     surrendered: false,
+    fromSplit: false,
+    splitAces: false,
     bet: 1,
     ...opts,
   };
@@ -122,5 +124,51 @@ describe('BlackjackGame options', () => {
   it('still constructs and plays without options', () => {
     const g = new BlackjackGame(DEFAULT_RULES);
     expect(g.playHand().results.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('dealer play (SIM-12)', () => {
+  it('SIM-12: dealer does not play when every player hand is a natural', () => {
+    const c = (rank: string, value: number) => ({ suit: 'spades' as const, rank, value });
+    const script = [
+      { ...c('A', 11) },
+      { suit: 'clubs' as const, rank: '9', value: 9 },
+      c('K', 10),
+      { suit: 'diamonds' as const, rank: '7', value: 7 },
+      ...Array.from({ length: 100 }, () => c('2', 2)),
+    ];
+    const deck = new Deck(6);
+    deck.loadCards(script as never);
+    const g = new BlackjackGame(DEFAULT_RULES, { deck });
+    const r = g.playHand();
+    expect(r.dealerHand.cards.length).toBe(2);
+    expect(r.results).toEqual(['blackjack']);
+    expect(r.netWin).toBe(1.5);
+  });
+});
+
+describe('split blackjacks (SIM-01)', () => {
+  const c = (rank: string, value: number) => ({ suit: 'spades' as const, rank, value });
+  const play = (script: ReturnType<typeof c>[]) => {
+    const deck = new Deck(6);
+    deck.loadCards([...script, ...Array.from({ length: 110 }, () => c('2', 2))] as never);
+    return new BlackjackGame(DEFAULT_RULES, { deck }).playHand();
+  };
+
+  it('SIM-01: split A+10 is not a blackjack and pushes dealer 21', () => {
+    const r = play([c('A', 11), c('6', 6), c('A', 11), c('5', 5), c('K', 10), c('Q', 10), c('K', 10)]);
+    expect(r.playerHands.length).toBe(2);
+    expect(r.playerHands.every((h) => !h.isBlackjack)).toBe(true);
+    expect(r.dealerHand.cards.length).toBe(3);
+    expect(r.dealerHand.total).toBe(21);
+    expect(r.results).toEqual(['push', 'push']);
+    expect(r.netWin).toBe(0);
+  });
+
+  it('SIM-01: split A+10 pays 1:1 as a win, not blackjack', () => {
+    const r = play([c('A', 11), c('6', 6), c('A', 11), c('4', 4), c('K', 10), c('Q', 10), c('K', 10)]);
+    expect(r.results).toEqual(['win', 'win']);
+    expect(r.netWin).toBe(2);
+    expect(r.playerHands.every((h) => !h.isBlackjack)).toBe(true);
   });
 });

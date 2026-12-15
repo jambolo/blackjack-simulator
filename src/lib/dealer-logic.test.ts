@@ -10,6 +10,8 @@ function makeHand(total: number, soft: boolean): Hand {
     isBlackjack: false,
     doubled: false,
     surrendered: false,
+    fromSplit: false,
+    splitAces: false,
     bet: 1,
   };
 }

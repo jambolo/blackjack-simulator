@@ -88,6 +88,8 @@ export class DealerLogic {
       isBlackjack: HandCalculator.isBlackjack(cards),
       doubled: false,
       surrendered: false,
+      fromSplit: false,
+      splitAces: false,
       bet: 0, // Dealer doesn't bet
     };
   }

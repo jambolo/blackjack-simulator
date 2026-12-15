@@ -139,9 +139,10 @@ Saved rules in users' localStorage won't have the new field. Handle `undefined` 
 ### Add a strategy
 
 1. Add a JSON chart to `src/assets/strategies/` in the format described in [docs/DESIGN.md](docs/DESIGN.md#strategy-files).
-2. Import it in `src/lib/strategy-registry.ts` and add it to `STRATEGY_REGISTRY` under its key.
-3. Make sure `getStrategyData()` and `StrategyManager.getCacheKey()` can produce that key from the rules.
-4. Select matching rules in the UI and check that **Active Strategy** shows it.
+2. Define hard totals 5–21, soft totals 13–21, and pairs `2`–`10` and `A`, each for all ten upcards (`2`–`10`, `A`), using only `H`, `S`, `P`, `Dh`, `Ds`, `Rh`, `Rs`, `Rp` (`P` and `Rp` only in pair rows). `validateStrategyFile()` checks every chart when `strategy-registry.ts` loads; a defect throws.
+3. Import it in `src/lib/strategy-registry.ts` and add it to `STRATEGY_REGISTRY` under its key.
+4. Make sure `getStrategyData()` and `StrategyManager.getCacheKey()` can produce that key from the rules.
+5. Select matching rules in the UI and check that **Active Strategy** shows it.
 
 ### Change the betting spread
 

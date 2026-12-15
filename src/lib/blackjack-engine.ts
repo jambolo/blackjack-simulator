@@ -111,6 +111,10 @@ export class HandCalculator {
     return total > 21;
   }
 
+  static pairRank(card: Card): string {
+    return card.value === 10 ? '10' : card.rank;
+  }
+
   static canSplit(cards: Card[]): boolean {
     return cards.length === 2 && cards[0].value === cards[1].value;
   }

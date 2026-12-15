@@ -45,55 +45,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 
 ## SIM: simulation core (`src/lib`)
 
-### SIM-01 Split A+10 treated as natural blackjack
-- sev: S1
-- ev: [run] split A,A drawing K gives `isBlackjack: true`
-- where: `src/lib/player-logic.ts:216-217`, `:363-368`; payout at `src/lib/simulator.ts:103-112`
-- problem: `recalculateHand` recomputes `isBlackjack` from any two cards. Split hands with A+10 pay 3:2, beat a non-natural dealer 21, and are skipped as "blackjack" in the play loop. Inflates `blackjacks` count and player EV (largest single contributor to the 0.25 pp house-edge understatement).
-- fix: `isBlackjack` true only for the original two-card hand. Set `fromSplit` on both hands in `performSplit`; `recalculateHand` must set `isBlackjack = false` when `fromSplit`.
-- test: A,A split, draw K: both hands `isBlackjack === false`; a split 21 vs dealer 3-card 21 pushes; vs dealer 20 pays +1.
-
-### SIM-02 Second split-ace hand is played normally
-- sev: S1
-- ev: [run] A,A split; second hand A,5 doubled and drew
-- where: `src/lib/player-logic.ts:96-99`
-- problem: the one-card-only rule (`hitAfterSplitAces === false`) is applied only to the hand being split in the current loop iteration. The hand pushed to the end of the list has no marker and later hits or doubles.
-- fix: mark both hands `splitAces = true` in `performSplit`. At loop top, when `splitAces && !rules.hitAfterSplitAces`, the hand is final unless it is A,A and resplit is allowed (`resplitAces`, split limit not reached).
-- test: with HSA off, every split-ace hand has exactly 2 cards and `doubled === false`.
-
-### SIM-03 A hand that was just split is never resplit
-- sev: S2
-- ev: [run] 8,8 vs 6 drawing 8 stands on 8,8; 2,2 vs 5 drawing 2 hits 2,2
-- where: `src/lib/player-logic.ts:89-104`
-- problem: after `performSplit` the code falls through to hit/stand/double for the current hand in the same iteration. The pair check is not re-run. Only hands appended by a split can be split again. With `resplitAces` on and HSA off, the first hand keeps A,A as soft 12.
-- fix: after a successful split, `continue` without advancing `currentHandIndex` so the hand is re-evaluated from the top (split-ace freeze, pair check, then action).
-- deps: SIM-04 (surrender guard must use `fromSplit`, not `handIndex`), SIM-02.
-- test: 8,8 vs 6 with draws 8,8,8 produces 4 hands; split count capped at 3.
-
-### SIM-04 Pairs are surrendered by hard total before the pair chart is consulted
-- sev: S1 (when late surrender is on)
-- ev: [run] 8,8 vs 10 with S17 + LS returns `surrendered: true`, 0 splits
-- where: `src/lib/player-logic.ts:81`, `:129-141`
-- problem: surrender is checked first using the hard-total row. 8,8 is hard 16, so 8,8 vs 9/10 (both charts) and vs A (S17 chart) surrenders although the pair chart says `P`. Only `Rp` (8,8 vs A, H17 LS) should surrender.
-- fix: for a two-card pair, read the pair chart first: `P` → split; `Rp` → surrender if allowed, else split; anything else → fall through to the hard/soft chart. Surrender is allowed only when `!hand.fromSplit && cards.length === 2 && rules.lateSurrender`.
-- test: LS on: 8,8 vs 9 and vs 10 split (both charts); 8,8 vs A surrenders under H17 and splits under S17; 10,6 vs 10 surrenders.
-
-### SIM-05 `Ds` becomes hit when doubling is unavailable
-- sev: S1
-- ev: [run] A,2 vs 2 (H17) drawing 5 (soft 18) hits again
-- where: `src/lib/strategy-registry.ts:50`; `src/lib/strategy-loader.ts:137-139`, `:207`
-- problem: `Ds` and `Dh` are both converted to `D`; an unavailable `D` always becomes hit. Affected cells: soft 18 vs 2-6 (H17) or 3-6 (S17), soft 19 vs 6 (H17), on hands with 3+ cards or post-split hands when DAS is off.
-- fix: `G-ACTION`. Keep `Dh`/`Ds` distinct; `Ds` without double → stand.
-- test: soft 18 with 3 cards vs 5 stands; soft 19 with 3 cards vs 6 (H17) stands; soft 17 with 3 cards vs 4 hits.
-
-### SIM-06 `Rs` and `Rp` become hit / no-split when surrender is unavailable
-- sev: S1 (H17 + late surrender)
-- ev: [run] 5,4 vs A (H17 LS) drawing 8 (hard 17) hits again and busts
-- where: `src/lib/strategy-registry.ts:51-53`; `src/lib/strategy-loader.ts:126-129`, `:204-209`, `:212-215`
-- problem: `Rh`, `Rs`, `Rp` are all converted to `R`. `shouldHit` maps `R` to hit (default branch), so hard 17 vs A with 3+ cards hits. `shouldSplitPair` sees `R` (not `P`) for 8,8 vs A, so a post-split 8,8 vs A is not resplit. Additionally `getAction` uses `canDouble` as a proxy for "initial hand" and consults the surrender table by total for soft hands too (harmless today only because all affected soft cells are hit anyway).
-- fix: `G-ACTION`. Keep `Rh`/`Rs`/`Rp` distinct; without surrender: `Rh` → hit, `Rs` → stand, `Rp` → split. Remove the derived `surrender` table (`extractSurrenderActions`) and the `canDouble` proxy; pass explicit `canSurrender`.
-- test: H17 LS: hard 17 (3 cards) vs A stands; hard 16 (3 cards) vs 10 hits; soft hands never surrender.
-
 ### SIM-07 Shoe loop is off by one; last shoe of every worker gets one round
 - sev: S2
 - ev: [run] `targetShoes=1` → 0 hands; `=2` → 40 hands, 1 hand in last shoe
@@ -136,14 +87,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - problem: the reshuffle check runs only at round start. A long multi-split round near the cut card at penetration 0.5 can run out of cards and throw, which triggers WRK-01. Probability is very low but non-zero on 100M-shoe runs.
 - fix: when the shoe is empty mid-round, reshuffle the cards not in play (track in-play cards) and reset the counter to match, or draw from a fresh shuffled discard set. Do not throw.
 
-### SIM-12 Dealer draws when the only live player hand is a natural
-- sev: S3
-- ev: [read]
-- where: `src/lib/simulator.ts:175-178`
-- problem: `hasNonBustedHands` counts a player natural, so the dealer draws cards that would not be drawn. Outcome is unaffected; card consumption and count are slightly off.
-- fix: dealer plays only if at least one hand is not busted, not surrendered and not a natural.
-- deps: SIM-01
-
 ### SIM-13 True-count rounding is asymmetric
 - sev: S3
 - ev: [run] `Math.round(-0.5) = -0`, `Math.round(-1.5) = -1`, `Math.round(1.5) = 2`
@@ -157,21 +100,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - where: `src/lib/simulator.ts:20-31`, `:268-270`
 - problem: `PlayerLogic` holds a reference to the original stats object; `resetStats()` replaces it, so doubles/splits/surrenders would be written to the stale object. It also sets `totalShoes` to 0 while the constructor sets 1. Currently unused.
 - fix: delete it, or reset fields in place.
-
-### SIM-15 Silent strategy fallbacks hide chart errors
-- sev: S3
-- ev: [read]
-- where: `src/lib/strategy-registry.ts:54`, `:185-187`; `src/lib/strategy-loader.ts:149-157`, `:165-171`, `:179-183`; `src/lib/player-logic.ts:31-37`, `:141-147`, `:176-191`, `:250-314`
-- problem: unknown action codes become `H`; missing cells become `H`; a failed load falls back to a hard-coded strategy that is itself wrong in places (for example soft 13 can never double: `:287` returns before `:308`). Any chart defect produces silently wrong play.
-- fix: validate each chart at load (hard 4-21, soft 12-21, pairs 2-10 and A, all 10 upcards, known codes only) and throw on failure; delete the hard-coded fallback strategy and the `|| 'H'` defaults.
-- deps: `G-ACTION`
-
-### SIM-16 Pair lookup uses rank while pair detection uses value
-- sev: S4 (latent)
-- ev: [read]
-- where: `src/lib/blackjack-engine.ts:105-107`; `src/lib/player-logic.ts:175`
-- problem: J,Q counts as a pair by value, but the chart lookup uses `cards[0].rank` (`J`), which has no row and defaults to no split. Harmless while tens are never split.
-- fix: normalise ten-value ranks to `"10"` for the lookup.
 
 ### SIM-17 Iteration guard silently truncates a run
 - sev: S4

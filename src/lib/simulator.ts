@@ -75,6 +75,8 @@ export class BlackjackGame {
       isBlackjack: HandCalculator.isBlackjack(cards),
       doubled: false,
       surrendered: false,
+      fromSplit: false,
+      splitAces: false,
       bet,
     };
   }
@@ -178,7 +180,14 @@ export class BlackjackGame {
     const dealerUpCard = this.dealerLogic.getUpCardValue(dealerHand);
     const finalPlayerHands = this.playPlayerHand(playerHand, dealerUpCard);
 
-    const hasNonBustedHands = finalPlayerHands.some(hand => hand.total <= 21 && !hand.surrendered);
+    let hasNonBustedHands = false;
+    for (let i = 0; i < finalPlayerHands.length; i++) {
+      const h = finalPlayerHands[i];
+      if (h.total <= 21 && !h.surrendered && !h.isBlackjack) {
+        hasNonBustedHands = true;
+        break;
+      }
+    }
     if (hasNonBustedHands) {
       this.playDealerHand(dealerHand);
     }

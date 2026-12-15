@@ -1,223 +1,110 @@
 import { BlackjackRules } from './types';
 import { getStrategyData } from './strategy-registry';
 
-// Strategy action types
-export type StrategyAction = 'H' | 'S' | 'D' | 'P' | 'R'; // Hit, Stand, Double, sPlit, suRrender
+// Chart action codes, kept verbatim from the strategy files
+export type StrategyAction = 'H' | 'S' | 'P' | 'Dh' | 'Ds' | 'Rh' | 'Rs' | 'Rp';
+export type PlayerAction = 'hit' | 'stand' | 'double' | 'split' | 'surrender';
 
-// Basic strategy data structure
 export interface BasicStrategyData {
   name: string;
   hardTotals: Record<string, Record<string, StrategyAction>>;
   softTotals: Record<string, Record<string, StrategyAction>>;
   pairs: Record<string, Record<string, StrategyAction>>;
-  surrender: Record<string, Record<string, StrategyAction>>;
 }
 
-// Optimized strategy lookup structure for fast O(1) access
 export interface OptimizedStrategy {
   name: string;
-  // Using Maps for faster lookup than objects
   hardTotals: Map<number, Map<number, StrategyAction>>;
   softTotals: Map<number, Map<number, StrategyAction>>;
   pairs: Map<string, Map<number, StrategyAction>>;
-  surrender: Map<number, Map<number, StrategyAction>>;
+}
+
+function toDealerMap(dealerActions: Record<string, StrategyAction>): Map<number, StrategyAction> {
+  const dealerMap = new Map<number, StrategyAction>();
+  for (const [dealer, action] of Object.entries(dealerActions)) {
+    dealerMap.set(dealer === 'A' ? 11 : parseInt(dealer, 10), action);
+  }
+  return dealerMap;
 }
 
 /**
- * Loads and optimizes a basic strategy into efficient data structures
+ * Loads a basic strategy into Map-based structures for fast lookup
  */
 export function loadBasicStrategy(rules: BlackjackRules): OptimizedStrategy {
   const strategyData = getStrategyData(rules);
-  
-  // Convert to optimized Maps for O(1) lookup
   const optimized: OptimizedStrategy = {
     name: strategyData.name,
     hardTotals: new Map(),
     softTotals: new Map(),
     pairs: new Map(),
-    surrender: new Map(),
   };
-  
-  // Convert hard totals
   for (const [total, dealerActions] of Object.entries(strategyData.hardTotals)) {
-    const totalNum = parseInt(total);
-    const dealerMap = new Map<number, StrategyAction>();
-    
-    for (const [dealer, action] of Object.entries(dealerActions)) {
-      const dealerValue = dealer === 'A' ? 11 : parseInt(dealer);
-      dealerMap.set(dealerValue, action as StrategyAction);
-    }
-    
-    optimized.hardTotals.set(totalNum, dealerMap);
+    optimized.hardTotals.set(parseInt(total, 10), toDealerMap(dealerActions));
   }
-  
-  // Convert soft totals
   for (const [total, dealerActions] of Object.entries(strategyData.softTotals)) {
-    const totalNum = parseInt(total);
-    const dealerMap = new Map<number, StrategyAction>();
-    
-    for (const [dealer, action] of Object.entries(dealerActions)) {
-      const dealerValue = dealer === 'A' ? 11 : parseInt(dealer);
-      dealerMap.set(dealerValue, action as StrategyAction);
-    }
-    
-    optimized.softTotals.set(totalNum, dealerMap);
+    optimized.softTotals.set(parseInt(total, 10), toDealerMap(dealerActions));
   }
-  
-  // Convert pairs
   for (const [rank, dealerActions] of Object.entries(strategyData.pairs)) {
-    const dealerMap = new Map<number, StrategyAction>();
-    
-    for (const [dealer, action] of Object.entries(dealerActions)) {
-      const dealerValue = dealer === 'A' ? 11 : parseInt(dealer);
-      dealerMap.set(dealerValue, action as StrategyAction);
-    }
-    
-    optimized.pairs.set(rank, dealerMap);
+    optimized.pairs.set(rank, toDealerMap(dealerActions));
   }
-  
-  // Convert surrender
-  for (const [total, dealerActions] of Object.entries(strategyData.surrender)) {
-    const totalNum = parseInt(total);
-    const dealerMap = new Map<number, StrategyAction>();
-    
-    for (const [dealer, action] of Object.entries(dealerActions)) {
-      const dealerValue = dealer === 'A' ? 11 : parseInt(dealer);
-      dealerMap.set(dealerValue, action as StrategyAction);
-    }
-    
-    optimized.surrender.set(totalNum, dealerMap);
-  }
-  
   return optimized;
 }
 
 /**
- * Basic strategy lookup class with optimized data structures
+ * Resolves a chart code to a concrete player action given what is currently allowed.
+ * Returns null when the code cannot be carried out (split not allowed).
+ */
+export function resolveAction(
+  code: StrategyAction,
+  canDouble: boolean,
+  canSurrender: boolean,
+  canSplit: boolean
+): PlayerAction | null {
+  switch (code) {
+    case 'H': return 'hit';
+    case 'S': return 'stand';
+    case 'Dh': return canDouble ? 'double' : 'hit';
+    case 'Ds': return canDouble ? 'double' : 'stand';
+    case 'Rh': return canSurrender ? 'surrender' : 'hit';
+    case 'Rs': return canSurrender ? 'surrender' : 'stand';
+    case 'P': return canSplit ? 'split' : null;
+    case 'Rp': return canSurrender ? 'surrender' : canSplit ? 'split' : null;
+  }
+}
+
+/**
+ * Basic strategy lookup class; throws on any missing row or cell
  */
 export class OptimizedBasicStrategy {
   private strategy: OptimizedStrategy;
-  
+
   constructor(strategy: OptimizedStrategy) {
     this.strategy = strategy;
   }
-  
-  /**
-   * Gets the optimal action for a given situation
-   */
-  getAction(
-    playerTotal: number, 
-    playerSoft: boolean, 
-    dealerUpCard: number, 
-    canDouble: boolean = false,
-    canSplit: boolean = false,
-    pairRank?: string
-  ): StrategyAction {
-    // Normalize dealer up card (Ace = 11, others face value)
-    const dealerValue = dealerUpCard === 1 ? 11 : dealerUpCard;
-    
-    // Check for pair first if applicable
-    if (canSplit && pairRank) {
-      const action = this.getPairAction(pairRank, dealerValue);
-      if (action === 'P') return action;
+
+  getPairCode(pairRank: string, dealerUpCard: number): StrategyAction {
+    const row = this.strategy.pairs.get(pairRank);
+    if (!row) {
+      throw new Error(`Strategy has no pair row '${pairRank}' (dealer upcard ${dealerUpCard})`);
     }
-    
-    // Check for surrender if available (only on initial 2-card hands)
-    if (canDouble) { // canDouble indicates initial hand
-      const surrenderAction = this.getSurrenderAction(playerTotal, dealerValue);
-      if (surrenderAction === 'R') return surrenderAction;
+    const code = row.get(dealerUpCard);
+    if (code === undefined) {
+      throw new Error(`Strategy has no pair cell '${pairRank}' for dealer upcard ${dealerUpCard}`);
     }
-    
-    // Get main action (hit/stand/double)
-    const action = playerSoft 
-      ? this.getSoftAction(playerTotal, dealerValue) 
-      : this.getHardAction(playerTotal, dealerValue);
-    
-    // If strategy says double but we can't, hit instead
-    if (action === 'D' && !canDouble) {
-      return 'H';
-    }
-    
-    return action;
+    return code;
   }
-  
-  /**
-   * Gets action for hard totals
-   */
-  private getHardAction(total: number, dealerUpCard: number): StrategyAction {
-    const dealerMap = this.strategy.hardTotals.get(total);
-    if (!dealerMap) {
-      // Default fallback for unusual totals
-      if (total <= 8) return 'H';              // Always hit low totals
-      if (total >= 17) return 'S';             // Always stand on 17+
-      if (total >= 13 && dealerUpCard <= 6) return 'S';  // Stand on stiff vs weak dealer
-      return 'H';                              // Hit otherwise
+
+  getTotalCode(total: number, soft: boolean, dealerUpCard: number): StrategyAction {
+    const section = soft ? 'soft' : 'hard';
+    const row = (soft ? this.strategy.softTotals : this.strategy.hardTotals).get(total);
+    if (!row) {
+      throw new Error(`Strategy has no ${section} row '${total}' (dealer upcard ${dealerUpCard})`);
     }
-    
-    return dealerMap.get(dealerUpCard) || 'H';
-  }
-  
-  /**
-   * Gets action for soft totals
-   */
-  private getSoftAction(total: number, dealerUpCard: number): StrategyAction {
-    const dealerMap = this.strategy.softTotals.get(total);
-    if (!dealerMap) {
-      // Default fallback for unusual soft totals
-      if (total <= 17) return 'H';    // Hit soft 17 and below
-      return 'S';                     // Stand on soft 18+
+    const code = row.get(dealerUpCard);
+    if (code === undefined) {
+      throw new Error(`Strategy has no ${section} cell '${total}' for dealer upcard ${dealerUpCard}`);
     }
-    
-    return dealerMap.get(dealerUpCard) || 'H';
-  }
-  
-  /**
-   * Gets action for pairs
-   */
-  private getPairAction(rank: string, dealerUpCard: number): StrategyAction {
-    const dealerMap = this.strategy.pairs.get(rank);
-    if (!dealerMap) {
-      return 'H'; // Default if pair not found
-    }
-    
-    return dealerMap.get(dealerUpCard) || 'H';
-  }
-  
-  /**
-   * Gets surrender action if applicable
-   */
-  private getSurrenderAction(total: number, dealerUpCard: number): StrategyAction | null {
-    const dealerMap = this.strategy.surrender.get(total);
-    if (!dealerMap) {
-      return null;
-    }
-    
-    return dealerMap.get(dealerUpCard) || null;
-  }
-  
-  /**
-   * Convenience methods for backward compatibility
-   */
-  shouldHit(playerTotal: number, playerSoft: boolean, dealerUpCard: number, canDouble: boolean = false): 'hit' | 'stand' | 'double' {
-    const action = this.getAction(playerTotal, playerSoft, dealerUpCard, canDouble);
-    
-    switch (action) {
-      case 'H': return 'hit';
-      case 'S': return 'stand';
-      case 'D': return canDouble ? 'double' : 'hit';
-      default: return 'hit';
-    }
-  }
-  
-  shouldSplitPair(rank: string, dealerUpCard: number): boolean {
-    const action = this.getPairAction(rank, dealerUpCard);
-    return action === 'P';
-  }
-  
-  shouldSurrender(playerTotal: number, playerSoft: boolean, dealerUpCard: number): boolean {
-    if (playerSoft) return false; // Never surrender soft hands in basic strategy
-    const action = this.getSurrenderAction(playerTotal, dealerUpCard);
-    return action === 'R';
+    return code;
   }
 }
 
@@ -238,14 +125,10 @@ export class StrategyManager {
       return this.cache.get(cacheKey)!;
     }
     
-    try {
-      const optimizedStrategy = loadBasicStrategy(rules);
-      const strategy = new OptimizedBasicStrategy(optimizedStrategy);
-      this.cache.set(cacheKey, strategy);
-      return strategy;
-    } catch (error) {
-      throw new Error('Unable to load any basic strategy');
-    }
+    const optimizedStrategy = loadBasicStrategy(rules);
+    const strategy = new OptimizedBasicStrategy(optimizedStrategy);
+    this.cache.set(cacheKey, strategy);
+    return strategy;
   }
   
   /**

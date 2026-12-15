@@ -1,6 +1,6 @@
 // Import strategy files as modules for build-time inclusion  
 import { BlackjackRules } from './types';
-import { BasicStrategyData } from './strategy-loader';
+import type { BasicStrategyData, StrategyAction } from './strategy-loader';
 
 // Import the new strategy files
 import H17_DAS_LS from '@/assets/strategies/H17_DAS_LS.json';
@@ -9,7 +9,7 @@ import S17_DAS_LS from '@/assets/strategies/S17_DAS_LS.json';
 import S17_DAS_NS from '@/assets/strategies/S17_DAS_NS.json';
 
 // Strategy file format from the JSON files
-interface StrategyFile {
+export interface StrategyFile {
   meta: {
     decks: number[];
     peek_style: string;
@@ -29,132 +29,82 @@ interface StrategyFile {
 
 // Simplified strategy data structure (type-safe)
 interface StrategyLookup {
-  [key: string]: {
-    name: string;
-    hardTotals: Record<string, Record<string, string>>;
-    softTotals: Record<string, Record<string, string>>;
-    pairs: Record<string, Record<string, string>>;
-    surrender: Record<string, Record<string, string>>;
-  };
+  [key: string]: BasicStrategyData;
+}
+
+const UPCARDS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
+const HARD_CODES = ['H', 'S', 'Dh', 'Ds', 'Rh', 'Rs'];
+const PAIR_CODES = ['H', 'S', 'P', 'Dh', 'Ds', 'Rh', 'Rs', 'Rp'];
+
+function rangeKeys(from: number, to: number): string[] {
+  const keys: string[] = [];
+  for (let i = from; i <= to; i++) keys.push(String(i));
+  return keys;
 }
 
 /**
- * Converts an action notation from the strategy files to standard basic strategy notation
+ * Validates a chart: required rows present, every row has all upcards, codes legal for the section.
  */
-function convertAction(action: string): string {
-  switch (action) {
-    case 'H': return 'H';     // Hit
-    case 'S': return 'S';     // Stand
-    case 'P': return 'P';     // Split
-    case 'Dh': return 'D';    // Double if possible, otherwise Hit
-    case 'Ds': return 'D';    // Double if possible, otherwise Stand (simplified to D)
-    case 'Rh': return 'R';    // Surrender if possible, otherwise Hit
-    case 'Rs': return 'R';    // Surrender if possible, otherwise Stand
-    case 'Rp': return 'R';    // Surrender if possible, otherwise Split (rare case)
-    default: return 'H';      // Default to Hit for unknown actions
-  }
-}
-
-/**
- * Extracts surrender actions from strategy data
- */
-function extractSurrenderActions(hardTotals: Record<string, Record<string, string>>): Record<string, Record<string, string>> {
-  const surrender: Record<string, Record<string, string>> = {};
-  
-  for (const [total, dealerActions] of Object.entries(hardTotals)) {
-    const surrenderActions: Record<string, string> = {};
-    let hasSurrender = false;
-    
-    for (const [dealer, action] of Object.entries(dealerActions)) {
-      if (action.startsWith('R')) {
-        surrenderActions[dealer] = 'R';
-        hasSurrender = true;
+export function validateStrategyFile(file: StrategyFile, label: string): void {
+  const sections: Array<['hard' | 'soft' | 'pair', string[], string[]]> = [
+    ['hard', rangeKeys(5, 21), HARD_CODES],
+    ['soft', rangeKeys(13, 21), HARD_CODES],
+    ['pair', [...rangeKeys(2, 10), 'A'], PAIR_CODES],
+  ];
+  for (const [section, required, allowed] of sections) {
+    const rows = file.actions[section];
+    for (const key of required) {
+      if (!rows || !rows[key]) {
+        throw new Error(`${label}: ${section} row '${key}' is missing`);
       }
     }
-    
-    if (hasSurrender) {
-      surrender[total] = surrenderActions;
+    for (const [key, row] of Object.entries(rows)) {
+      for (const upcard of UPCARDS) {
+        const code = row[upcard];
+        if (code === undefined) {
+          throw new Error(`${label}: ${section} row '${key}' lacks upcard '${upcard}'`);
+        }
+        if (!allowed.includes(code)) {
+          throw new Error(`${label}: invalid code '${code}' in ${section} row '${key}' upcard '${upcard}'`);
+        }
+      }
     }
   }
-  
-  return surrender;
+}
+
+function copyRows(rows: Record<string, Record<string, string>>): Record<string, Record<string, StrategyAction>> {
+  const out: Record<string, Record<string, StrategyAction>> = {};
+  for (const [key, row] of Object.entries(rows)) {
+    out[key] = {};
+    for (const [dealer, code] of Object.entries(row)) {
+      out[key][dealer] = code as StrategyAction;
+    }
+  }
+  return out;
+}
+
+function hitRow(): Record<string, StrategyAction> {
+  const row: Record<string, StrategyAction> = {};
+  for (const upcard of UPCARDS) row[upcard] = 'H';
+  return row;
 }
 
 /**
- * Converts a strategy file to our internal format
+ * Converts a strategy file to our internal format (codes kept verbatim)
  */
-function convertStrategyFile(strategyFile: StrategyFile): {
-  name: string;
-  hardTotals: Record<string, Record<string, string>>;
-  softTotals: Record<string, Record<string, string>>;
-  pairs: Record<string, Record<string, string>>;
-  surrender: Record<string, Record<string, string>>;
-} {
+function convertStrategyFile(strategyFile: StrategyFile, label: string): BasicStrategyData {
+  validateStrategyFile(strategyFile, label);
   const { meta, actions } = strategyFile;
   const dealerRule = meta.dealer_stands_on_soft_17 ? 'S17' : 'H17';
   const surrenderRule = meta.surrender_allowed ? 'LS' : 'NS';
-  
+
   const name = `Basic Strategy - ${dealerRule}, DAS, ${surrenderRule}`;
-  
-  // Standard dealer upcards (string format to match our strategy format)
-  const dealers = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
-  
-  // Convert hard totals and fill in missing low totals
-  const hardTotals: Record<string, Record<string, string>> = {};
-  
-  // For totals 4 and below, always hit
-  for (let total = 4; total <= 4; total++) {
-    hardTotals[total.toString()] = {};
-    dealers.forEach(dealer => {
-      hardTotals[total.toString()][dealer] = 'H';
-    });
-  }
-  
-  // Convert existing hard totals from the file
-  for (const [total, dealerActions] of Object.entries(actions.hard)) {
-    hardTotals[total] = {};
-    for (const [dealer, action] of Object.entries(dealerActions)) {
-      hardTotals[total][dealer] = convertAction(action);
-    }
-  }
-  
-  // Convert soft totals and fill in missing low totals  
-  const softTotals: Record<string, Record<string, string>> = {};
-  
-  // For soft 12 and below (A,1 through A,A), always hit
-  for (let total = 12; total <= 12; total++) {
-    softTotals[total.toString()] = {};
-    dealers.forEach(dealer => {
-      softTotals[total.toString()][dealer] = 'H';
-    });
-  }
-  
-  // Convert existing soft totals from the file
-  for (const [total, dealerActions] of Object.entries(actions.soft)) {
-    softTotals[total] = {};
-    for (const [dealer, action] of Object.entries(dealerActions)) {
-      softTotals[total][dealer] = convertAction(action);
-    }
-  }
-  
-  // Convert pairs
-  const pairs: Record<string, Record<string, string>> = {};
-  for (const [rank, dealerActions] of Object.entries(actions.pair)) {
-    pairs[rank] = {};
-    for (const [dealer, action] of Object.entries(dealerActions)) {
-      pairs[rank][dealer] = convertAction(action);
-    }
-  }
-  
-  // Extract surrender actions from hard totals
-  const surrender = extractSurrenderActions(actions.hard);
-  
+
   return {
     name,
-    hardTotals,
-    softTotals,
-    pairs,
-    surrender
+    hardTotals: { '4': hitRow(), ...copyRows(actions.hard) },
+    softTotals: { '12': hitRow(), ...copyRows(actions.soft) },
+    pairs: copyRows(actions.pair),
   };
 }
 
@@ -163,10 +113,10 @@ function convertStrategyFile(strategyFile: StrategyFile): {
  * Built from the imported strategy files
  */
 const STRATEGY_REGISTRY: StrategyLookup = {
-  'h17-das-ls': convertStrategyFile(H17_DAS_LS as StrategyFile),
-  'h17-das-ns': convertStrategyFile(H17_DAS_NS as StrategyFile),
-  's17-das-ls': convertStrategyFile(S17_DAS_LS as StrategyFile),
-  's17-das-ns': convertStrategyFile(S17_DAS_NS as StrategyFile),
+  'h17-das-ls': convertStrategyFile(H17_DAS_LS as StrategyFile, 'H17_DAS_LS'),
+  'h17-das-ns': convertStrategyFile(H17_DAS_NS as StrategyFile, 'H17_DAS_NS'),
+  's17-das-ls': convertStrategyFile(S17_DAS_LS as StrategyFile, 'S17_DAS_LS'),
+  's17-das-ns': convertStrategyFile(S17_DAS_NS as StrategyFile, 'S17_DAS_NS'),
 };
 
 /**
@@ -183,10 +133,10 @@ export function getStrategyData(rules: BlackjackRules): BasicStrategyData {
   const strategy = STRATEGY_REGISTRY[key];
   
   if (!strategy) {
-    return STRATEGY_REGISTRY['s17-das-ns'] as BasicStrategyData;
+    throw new Error(`Unknown strategy key: ${key}`);
   }
-  
-  return strategy as BasicStrategyData;
+
+  return strategy;
 }
 
 export function getAvailableStrategies(): string[] {
