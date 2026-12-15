@@ -37,7 +37,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - `G-ACTION` = SIM-05, SIM-06, SIM-15. One change: stop collapsing chart codes; resolve `Dh/Ds/Rh/Rs/Rp` at decision time with `{canDouble, canSurrender, canSplit}`.
 - `G-ACTION` and `G-HAND` touch the same decision path; plan them as one unit of work.
 - `G-BET` = SIM-09, UI-09, UI-10.
-- `G-MUI` = UI-01, UI-02, UI-03, UI-04, then BLD-01.
 - `G-RUN` = SIM-07, SIM-17, WRK-01, WRK-02, WRK-03, WRK-05, PERF-01. All touch the run loop and worker protocol.
 - BLD-02 (tests, injectable RNG) should land before or with `G-HAND`/`G-ACTION` so those fixes get regression tests.
 - Every fix that changes behaviour listed in docs must apply DOC-02.
@@ -232,50 +231,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 
 ## UI
 
-### UI-01 MUI system props on `Typography` and `Stack` are no longer applied
-- sev: S2
-- ev: [render] props are emitted as DOM attributes (`font-weight="700"`, `display="block"`, `justifyContent=…`), no CSS generated; React logs unknown-prop warnings. [tool] 32 of the 34 `tsc` errors.
-- where (`fontWeight`, `display` on `Typography`; `justifyContent`, `alignItems` on `Stack`):
-  - `src/App.tsx:135`
-  - `src/components/BettingReturns.tsx:47,48,49,50,67,73`
-  - `src/components/PerformanceStats.tsx:38,48,58`
-  - `src/components/RuleConfiguration.tsx:47,48`
-  - `src/components/SimulationProgress.tsx:29,52,59,66,73`
-  - `src/components/SimulationResults.tsx:28,51,179,183,187,191`
-  - `src/components/StrategyStatus.tsx:36,47`
-  - `src/components/TrueCountWinRates.tsx:51,88,89,104,110,116,124`
-- problem: bold weights are lost; `display="block"` captions run together inline; header rows lose `space-between` / centre alignment.
-- fix: move each prop into `sx` (`sx={{ fontWeight: 700 }}`, `sx={{ display: "block" }}`, `sx={{ justifyContent: …, alignItems: … }}`), merging with any existing `sx`.
-
-### UI-02 Dotted palette paths in `Typography` `color` are not applied
-- sev: S2
-- ev: [render] `color="text.secondary"`, `"success.main"`, `"primary.main"` generate no colour rule in MUI 9.6.0; `color="primary"` does. No `tsc` error (prop type accepts any string).
-- where (46 usages, all on `Typography`):
-  - `src/App.tsx:114,138,141`
-  - `src/ErrorFallback.tsx:20`
-  - `src/components/BettingReturns.tsx:42,66,67,72,73`
-  - `src/components/PerformanceStats.tsx:36,46,56`
-  - `src/components/RuleConfiguration.tsx:163,164,165,166`
-  - `src/components/SimulationConfiguration.tsx:29`
-  - `src/components/SimulationProgress.tsx:33,55,62,66,69,73,76,83,84`
-  - `src/components/SimulationResults.tsx:27,28,148,178,182,186,190`
-  - `src/components/StrategyStatus.tsx:50,54`
-  - `src/components/TrueCountWinRates.tsx:52,53,54,87,88,89,103,104,109,110,115`
-- problem: secondary text renders in the primary text colour; green/red win-loss colouring is lost.
-- fix: use `sx={{ color: "text.secondary" }}` (works for any palette path), or the supported values `color="textSecondary"`, `"success"`, `"error"`, `"primary"`, `"secondary"`. Find all with `grep -nE 'color=.*"[a-z]+\.[a-zA-Z]+"' src`.
-
-### UI-03 `TextField` `inputProps` is ignored
-- sev: S2
-- ev: [render] `inputProps` lands on the root `div` as an attribute; `<input>` has no `min`/`max`/`step`. [tool] `src/components/SimulationConfiguration.tsx(20,11) TS2322`.
-- where: `src/components/SimulationConfiguration.tsx:20`
-- fix: `slotProps={{ htmlInput: { min: 1, max: 100000000, step: 1 } }}`.
-
-### UI-04 `ErrorFallback` props do not match `FallbackProps`
-- sev: S3
-- ev: [tool] `src/main.tsx(15,20) TS2322` (`error` is `unknown` in react-error-boundary 6)
-- where: `src/ErrorFallback.tsx:5-10`, `:36`; `src/main.tsx:15`
-- fix: type the component with `FallbackProps`; render `error instanceof Error ? error.message : String(error)`.
-
 ### UI-05 Results and export use current rules, not the rules of the run
 - sev: S2
 - ev: [read]
@@ -353,23 +308,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 
 ## BLD: build, tooling, tests
 
-### BLD-01 Type check fails and is disabled in the build
-- sev: S2
-- ev: [tool] `pnpm exec tsc --noEmit` → 34 errors (UI-01: 32, UI-03: 1, UI-04: 1)
-- where: `package.json:9`
-- problem: `build` runs `tsc -b --noCheck`, so type errors never fail a build. That is how UI-01 and UI-03 shipped.
-- fix: after `G-MUI`, change to `tsc --noEmit && vite build` and add a `typecheck` script.
-- deps: UI-01, UI-03, UI-04
-- docs: `DEVELOPMENT.md:23-27`, `:36`; `CLAUDE.md` Gotchas
-
-### BLD-03 No CI
-- sev: S3
-- ev: [read]
-- where: `.github/` contains only `dependabot.yml` (daily updates)
-- problem: daily dependency PRs merge with no automated lint, type check, test or build. UI-01..UI-04 arrived through a dependency bump.
-- fix: add a GitHub Actions workflow running `pnpm install --frozen-lockfile`, lint, typecheck, test, build on push and PR.
-- deps: BLD-01, BLD-02
-
 ### BLD-04 Lint rules that would catch dead code are disabled
 - sev: S4
 - ev: [read]
@@ -444,7 +382,6 @@ All `[read]`; `sev: S4`. Measure before and after; do not change behaviour.
   - `README.md:10` "Plays every hand with the basic strategy chart that matches the selected rules": false for DAS off and 1/2 decks (SIM-10).
   - `README.md:61` "CPU cores used": shows hardware concurrency (WRK-04).
   - `README.md:82` export contains "the rules": current rules, not the run's (UI-05).
-  - `DEVELOPMENT.md:36` describes the `tsc` errors as leftover type errors: they are runtime regressions (UI-01, UI-03).
   - `docs/DESIGN.md:234` lists three result tabs: there are four.
 - fix: correct each line, or fix the referenced issue and re-verify the sentence.
 
@@ -452,5 +389,5 @@ All `[read]`; `sev: S4`. Measure before and after; do not change behaviour.
 - sev: S3
 - ev: [read]
 - where: `docs/DESIGN.md:240-252` (Known issues), `docs/DESIGN.md:107-115`, `:163-177`, `:203-221`; `README.md:76`; `CLAUDE.md` "Gotchas"; `DEVELOPMENT.md:132-134`
-- problem: these sections document current buggy behaviour as fact (SIM-01, SIM-02, SIM-03, SIM-05, SIM-07, SIM-08, SIM-09, WRK-01, WRK-03). `docs/DESIGN.md` Known issues omits SIM-04, SIM-06, SIM-10 (mentioned only in "Loading"), UI-01, UI-02, UI-03, UI-05, UI-09.
+- problem: these sections document current buggy behaviour as fact (SIM-01, SIM-02, SIM-03, SIM-05, SIM-07, SIM-08, SIM-09, WRK-01, WRK-03). `docs/DESIGN.md` Known issues omits SIM-04, SIM-06, SIM-10 (mentioned only in "Loading"), UI-05, UI-09.
 - fix: with each fix, remove the matching known-issue entry and update the description of the mechanism in the same change. Add entries for anything deferred. Delete this file's entry when the issue is closed.

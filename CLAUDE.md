@@ -39,7 +39,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Gotchas
 
 - `calculateBetSize` exists in three places with different logic: `multi-threaded-simulator.ts` (sets displayed `betAmount`; caps at 8), `BlackjackGame` in `simulator.ts` (computes `totalReturns`; no cap), and `src/lib/utils.ts` (unused).
-- `pnpm run build` uses `tsc --noCheck`; type-check with `pnpm exec tsc --noEmit`.
 - `getStrategyData()` ignores `deckCount` and `doubleAfterSplit`, and silently falls back to `s17-das-ns` when no strategy matches.
 - `penetration` is decks remaining at reshuffle, not a fraction of the shoe.
 - Worker count is capped at `min(hardwareConcurrency, 8)`.

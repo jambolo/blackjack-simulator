@@ -48,10 +48,10 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
       const data = payload[0].payload;
       return (
         <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 1, p: 1.5, boxShadow: 2 }}>
-          <Typography variant="body2" fontWeight={600} sx={{ mb: 0.75 }}>{`True Count: ${label}`}</Typography>
-          <Typography variant="body2" color="primary.main">{`Avg Win/Hand: ${data.avgWinPerHand.toFixed(4)}`}</Typography>
-          <Typography variant="body2" color="text.secondary">{`Hands: ${data.hands.toLocaleString()}`}</Typography>
-          <Typography variant="body2" color="secondary.main">{`Win Rate: ${data.winRate.toFixed(2)}%`}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.75 }}>{`True Count: ${label}`}</Typography>
+          <Typography variant="body2" sx={{ color: "primary.main" }}>{`Avg Win/Hand: ${data.avgWinPerHand.toFixed(4)}`}</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>{`Hands: ${data.hands.toLocaleString()}`}</Typography>
+          <Typography variant="body2" sx={{ color: "secondary.main" }}>{`Win Rate: ${data.winRate.toFixed(2)}%`}</Typography>
         </Box>
       );
     }
@@ -84,9 +84,9 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
       <CardContent>
         <Box sx={{ mb: 3 }}>
           <Typography variant="h6" sx={{ mb: 1 }}>Average Win per Hand by True Count</Typography>
-          <Typography variant="body2" color="text.secondary">Average win/loss amount per hand for each true count value (minimum 10 hands required).</Typography>
-          <Typography variant="caption" color="text.secondary" display="block">Y-axis fixed to -0.2 to 0.2, X-axis fixed to -8 to 8.</Typography>
-          <Typography variant="caption" color="text.secondary" display="block">Data points outside these ranges are not displayed on the graph.</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>Average win/loss amount per hand for each true count value (minimum 10 hands required).</Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>Y-axis fixed to -0.2 to 0.2, X-axis fixed to -8 to 8.</Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>Data points outside these ranges are not displayed on the graph.</Typography>
         </Box>
 
         {totalHands > 0 && (
@@ -100,20 +100,20 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
               }}
             >
               <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: "grey.100" }}>
-                <Typography variant="body2" color="text.secondary">Best Count</Typography>
-                <Typography variant="h6" color="primary.main" fontWeight={700}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>Best Count</Typography>
+                <Typography variant="h6" sx={{ color: "primary.main", fontWeight: 700 }}>
                   {bestCount.trueCount} ({bestCount.avgWinPerHand.toFixed(4)})
                 </Typography>
               </Box>
               <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: "grey.100" }}>
-                <Typography variant="body2" color="text.secondary">Worst Count</Typography>
-                <Typography variant="h6" color="error.main" fontWeight={700}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>Worst Count</Typography>
+                <Typography variant="h6" sx={{ color: "error.main", fontWeight: 700 }}>
                   {worstCount.trueCount} ({worstCount.avgWinPerHand.toFixed(4)})
                 </Typography>
               </Box>
               <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: "grey.100" }}>
-                <Typography variant="body2" color="text.secondary">Count Range</Typography>
-                <Typography variant="h6" fontWeight={700}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>Count Range</Typography>
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   {chartData.length > 0 ? `${minCount} to ${maxCount}` : 'No data'}
                 </Typography>
               </Box>
@@ -121,7 +121,7 @@ export function TrueCountWinRates({ trueCountStats }: TrueCountWinRatesProps) {
 
             {hasOutOfRangeValues && (
               <Box sx={{ p: 1.5, borderRadius: 1, border: 1, borderColor: "divider", bgcolor: "rgba(184,138,42,0.08)" }}>
-                <Typography variant="body2" fontWeight={600} sx={{ mb: 1 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
                   Values Outside Display Range (not shown on graph)
                 </Typography>
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>

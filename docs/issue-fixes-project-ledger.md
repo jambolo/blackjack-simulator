@@ -4,13 +4,13 @@
 - project-name: issue-fixes
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 2
+- current-milestone: 3
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
 |--:|------|---------|--------|--------------|-------|
 | 1 | Test harness | done | milestone/1-test-harness (deleted) | 23b7498 | archive tag archive/issue-fixes-m1 |
-| 2 | Type safety and CI | pending |  |  |  |
+| 2 | Type safety and CI | done | milestone/2-type-safety-ci (deleted) | 02f70cb | archive tag archive/issue-fixes-m2 |
 | 3 | Player decision logic | pending |  |  |  |
 | 4 | Run loop and workers | pending |  |  |  |
 | 5 | Statistics and betting | pending |  |  |  |
@@ -27,3 +27,7 @@ m1 | phase 1 done | decomposer: 74415 tokens, 23 tool uses, 322.6s; supervisor: 
 m1 | escalated | phase 1 manual DoD item (Deck hot path allocation-neutral) confirmed by owner 2026-12-14
 m1 | evaluated | milestone DoD PASS 6/6
 m1 | merged | squash 23b7498 on develop; archive/issue-fixes-m1
+m2 | planned | planner: 80256 tokens, 32 tool uses, 338.0s
+m2 | phase 1 done | decomposer: 93232 tokens, 25 tool uses, 346.3s; supervisor: 61342 tokens, 27 tool uses, 673.9s; 14 steps, 0 retries
+m2 | evaluated | milestone DoD PASS 11/11; manual visual check confirmed by owner 2026-12-14
+m2 | merged | squash 02f70cb on develop; archive/issue-fixes-m2

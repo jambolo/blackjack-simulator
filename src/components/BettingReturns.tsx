@@ -39,15 +39,15 @@ export function BettingReturns({ trueCountStats }: BettingReturnsProps) {
     <Card variant="outlined">
       <CardContent>
         <Typography variant="h6" sx={{ mb: 1 }}>Betting Returns by True Count</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
           Simulated betting returns using card counting strategy.
         </Typography>
         <Box sx={{ mt: 1, p: 1.5, borderRadius: 1, bgcolor: "grey.100" }}>
           <Typography variant="subtitle2">Betting Strategy</Typography>
-          <Typography variant="caption" display="block">True Count ≤ -3: Bet = 0 (no play)</Typography>
-          <Typography variant="caption" display="block">True Count -2, -1, 0: Bet = 0.5 units</Typography>
-          <Typography variant="caption" display="block">True Count ≥ 1: Bet = True Count units</Typography>
-          <Typography variant="caption" display="block">True Count ≥ 5: Bet = 8 units</Typography>
+          <Typography variant="caption" sx={{ display: "block" }}>True Count ≤ -3: Bet = 0 (no play)</Typography>
+          <Typography variant="caption" sx={{ display: "block" }}>True Count -2, -1, 0: Bet = 0.5 units</Typography>
+          <Typography variant="caption" sx={{ display: "block" }}>True Count ≥ 1: Bet = True Count units</Typography>
+          <Typography variant="caption" sx={{ display: "block" }}>True Count ≥ 5: Bet = 8 units</Typography>
         </Box>
 
         <Box
@@ -63,14 +63,14 @@ export function BettingReturns({ trueCountStats }: BettingReturnsProps) {
           }}
         >
           <Box>
-            <Typography variant="body2" color="text.secondary">Total Returns</Typography>
-            <Typography variant="h5" fontWeight={700} color={totalReturns >= 0 ? "success.main" : "error.main"}>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>Total Returns</Typography>
+            <Typography variant="h5" sx={{ fontWeight: 700, color: totalReturns >= 0 ? "success.main" : "error.main" }}>
               {totalReturns >= 0 ? '+' : ''}{totalReturns.toFixed(2)} units
             </Typography>
           </Box>
           <Box>
-            <Typography variant="body2" color="text.secondary">Avg Return per Hand</Typography>
-            <Typography variant="h5" fontWeight={700} color={avgReturnPerHand >= 0 ? "success.main" : "error.main"}>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>Avg Return per Hand</Typography>
+            <Typography variant="h5" sx={{ fontWeight: 700, color: avgReturnPerHand >= 0 ? "success.main" : "error.main" }}>
               {avgReturnPerHand >= 0 ? '+' : ''}{avgReturnPerHand.toFixed(3)} units
             </Typography>
           </Box>

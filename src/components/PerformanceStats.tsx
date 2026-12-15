@@ -33,9 +33,9 @@ export function PerformanceStats({ startTime, endTime, totalHands, isMultiThread
           <Box sx={{ textAlign: "center" }}>
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 0.75, mb: 0.5 }}>
               <Timer size={16} />
-              <Typography variant="body2" color="text.secondary">Duration</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>Duration</Typography>
             </Box>
-            <Typography variant="h6" color="primary" fontWeight={700}>
+            <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
             {durationSeconds.toFixed(1)}s
             </Typography>
           </Box>
@@ -43,9 +43,9 @@ export function PerformanceStats({ startTime, endTime, totalHands, isMultiThread
           <Box sx={{ textAlign: "center" }}>
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 0.75, mb: 0.5 }}>
               <Lightning size={16} />
-              <Typography variant="body2" color="text.secondary">Hands/Second</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>Hands/Second</Typography>
             </Box>
-            <Typography variant="h6" color="secondary" fontWeight={700}>
+            <Typography variant="h6" color="secondary" sx={{ fontWeight: 700 }}>
             {handsPerSecond.toLocaleString(undefined, { maximumFractionDigits: 0 })}
             </Typography>
           </Box>
@@ -53,9 +53,9 @@ export function PerformanceStats({ startTime, endTime, totalHands, isMultiThread
           <Box sx={{ textAlign: "center" }}>
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 0.75, mb: 0.5 }}>
               <Cpu size={16} />
-              <Typography variant="body2" color="text.secondary">CPU Cores</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>CPU Cores</Typography>
             </Box>
-            <Typography variant="h6" color="primary" fontWeight={700}>
+            <Typography variant="h6" color="primary" sx={{ fontWeight: 700 }}>
             {estimatedSpeedup}
             </Typography>
           </Box>

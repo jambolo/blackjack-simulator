@@ -6,11 +6,12 @@
     "packageManager": "pnpm@10.20.0",
     "scripts": {
         "dev": "vite",
-        "build": "tsc -b --noCheck && vite build",
+        "build": "tsc --noEmit && vite build",
         "lint": "eslint .",
         "optimize": "vite optimize",
         "preview": "vite preview",
-        "test": "vitest run"
+        "test": "vitest run",
+        "typecheck": "tsc --noEmit"
     },
     "dependencies": {
         "@emotion/react": "^11.14.0",

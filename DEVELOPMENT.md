@@ -15,16 +15,13 @@ Use pnpm, not npm or yarn. The lockfile is `pnpm-lock.yaml`.
 | --- | --- |
 | `pnpm install` | Install dependencies |
 | `pnpm run dev` | Start the Vite dev server at <http://localhost:5173> with hot reload |
-| `pnpm run build` | Production build into `dist/` |
+| `pnpm run build` | Type-check, then production build into `dist/` |
 | `pnpm run preview` | Serve `dist/` locally |
 | `pnpm run lint` | Run ESLint |
+| `pnpm run typecheck` | Type-check with `tsc --noEmit` |
 | `pnpm run optimize` | Pre-bundle dependencies (`vite optimize`) |
 
-`pnpm run build` runs `tsc -b --noCheck` and then `vite build`. Because of `--noCheck`, **the build does not type-check**. Check types with:
-
-```bash
-pnpm exec tsc --noEmit
-```
+`pnpm run build` runs `tsc --noEmit` then `vite build`, so a type error fails the build. `pnpm run typecheck` runs the type check alone.
 
 The build warns about large chunks. This is expected (MUI and Recharts) and not an error.
 
@@ -38,9 +35,11 @@ Before opening a PR:
 
 1. `pnpm run lint` passes.
 2. `pnpm test` passes.
-3. `pnpm exec tsc --noEmit` reports no new errors. It currently fails with errors left over from the MUI 9 and react-error-boundary 6 upgrades (MUI style props such as `fontWeight` passed directly to components, `TextField` `inputProps`, and `FallbackProps.error` now typed `unknown`).
+3. `pnpm run typecheck` passes.
 4. `pnpm run build` succeeds.
 5. Run a simulation in the browser (100,000 shoes, default rules) and check that the house edge lands around 0.4–0.7%. Then change the rules you touched and check that the edge moves in the expected direction.
+
+CI (`.github/workflows/ci.yml`) runs on every push and pull request: `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, `pnpm run build`.
 
 #### Writing deterministic tests
 
@@ -63,7 +62,7 @@ jsdom has no `Worker`. Component tests must never start a simulation: do not cli
 
 ## Deploying
 
-The app is a static site. `pnpm run build` writes everything to `dist/`; upload it to any static host (GitHub Pages, Netlify, S3, and so on). No CI or deployment pipeline is configured in this repo.
+The app is a static site. `pnpm run build` writes everything to `dist/`; upload it to any static host (GitHub Pages, Netlify, S3, and so on). No deployment pipeline is configured; CI (`.github/workflows/ci.yml`) only runs checks.
 
 - `vite.config.ts` doesn't set `base`, so the build expects to be served from the domain root. To serve from a subpath (for example GitHub Pages at `/blackjack-simulator/`), set `base` in `vite.config.ts`.
 - Workers are emitted as separate module chunks. The host must serve `.js` files with a JavaScript MIME type.

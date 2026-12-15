@@ -24,8 +24,8 @@ function StatPanel({
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <Box>
-          <Typography variant="body2" color="text.secondary">{title}</Typography>
-          <Typography variant="h5" fontWeight={700} color={isPositive ? "success.main" : "error.main"}>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>{title}</Typography>
+          <Typography variant="h5" sx={{ fontWeight: 700, color: isPositive ? "success.main" : "error.main" }}>
             {value}
           </Typography>
         </Box>
@@ -48,7 +48,7 @@ function MetricCard({
 }) {
   return (
     <Paper variant="outlined" sx={{ p: 2, textAlign: "center", borderColor: color }}>
-      <Typography variant="h5" fontWeight={700} sx={{ color }}>{value}</Typography>
+      <Typography variant="h5" sx={{ color, fontWeight: 700 }}>{value}</Typography>
       <Typography variant="body2" sx={{ color }}>{label}</Typography>
       <Typography variant="caption" sx={{ color }}>{percent}</Typography>
     </Paper>
@@ -145,7 +145,7 @@ export function SimulationResults({ stats, rules, simulationConfig, onNotify }: 
       </Box>
 
       <Box sx={{ mb: 2, p: 1.5, borderRadius: 1, bgcolor: "grey.100" }}>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           <Box component="span" sx={{ fontWeight: 700, color: "text.primary" }}>Strategy Used:</Box> {strategyName}
         </Typography>
       </Box>
@@ -175,20 +175,20 @@ export function SimulationResults({ stats, rules, simulationConfig, onNotify }: 
         <Typography variant="subtitle1" sx={{ mb: 1 }}>Game Statistics</Typography>
         <Box sx={{ display: "grid", gap: 1 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Typography variant="body2" color="text.secondary">Total Hands Played:</Typography>
-            <Typography variant="body2" fontWeight={600}>{formatNumber(stats.totalHands)}</Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>Total Hands Played:</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatNumber(stats.totalHands)}</Typography>
           </Box>
           <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Typography variant="body2" color="text.secondary">Shoes Completed:</Typography>
-            <Typography variant="body2" fontWeight={600}>{formatNumber(stats.totalShoes)}</Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>Shoes Completed:</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatNumber(stats.totalShoes)}</Typography>
           </Box>
           <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Typography variant="body2" color="text.secondary">Avg Hands per Shoe:</Typography>
-            <Typography variant="body2" fontWeight={600}>{avgHandsPerShoe.toFixed(1)}</Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>Avg Hands per Shoe:</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{avgHandsPerShoe.toFixed(1)}</Typography>
           </Box>
           <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Typography variant="body2" color="text.secondary">Standard Deviation (Winnings):</Typography>
-            <Typography variant="body2" fontWeight={600}>{stats.standardDeviation.toFixed(2)}</Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>Standard Deviation (Winnings):</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{stats.standardDeviation.toFixed(2)}</Typography>
           </Box>
         </Box>
       </TabPanel>

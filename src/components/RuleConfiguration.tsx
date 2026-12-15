@@ -44,8 +44,8 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
   return (
     <Card variant="outlined">
       <CardContent>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 3 }}>
-          <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 3 }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
             <SettingsIcon color="primary" />
             <Typography variant="h6">Game Rules Configuration</Typography>
           </Stack>
@@ -160,10 +160,10 @@ export function RuleConfiguration({ rules, onRulesChange }: RuleConfigurationPro
           <Typography variant="subtitle1" color="primary" sx={{ mb: 1 }}>
             Rule Summary
           </Typography>
-          <Typography variant="body2" color="text.secondary">Dealer checks for blackjack (American style)</Typography>
-          <Typography variant="body2" color="text.secondary">Split up to 4 hands</Typography>
-          <Typography variant="body2" color="text.secondary">Double on any first two cards</Typography>
-          <Typography variant="body2" color="text.secondary">Blackjack pays 3:2</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>Dealer checks for blackjack (American style)</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>Split up to 4 hands</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>Double on any first two cards</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>Blackjack pays 3:2</Typography>
         </Box>
       </CardContent>
     </Card>

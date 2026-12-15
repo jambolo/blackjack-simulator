@@ -26,11 +26,11 @@ export function SimulationProgress({ progress, isRunning, currentStats }: Simula
   return (
     <Card variant="outlined">
       <CardContent>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+        <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 2 }}>
           <Typography variant="h6">
           {isRunning ? 'Simulation Running...' : 'Simulation Complete'}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {formatPercent(progress)}
           </Typography>
         </Stack>
@@ -49,39 +49,39 @@ export function SimulationProgress({ progress, isRunning, currentStats }: Simula
             }}
           >
             <Box sx={{ textAlign: "center" }}>
-              <Typography variant="h5" color="primary" fontWeight={700}>
+              <Typography variant="h5" color="primary" sx={{ fontWeight: 700 }}>
               {formatNumber(currentStats.totalHands)}
               </Typography>
-              <Typography variant="body2" color="text.secondary">Total Hands</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>Total Hands</Typography>
             </Box>
 
             <Box sx={{ textAlign: "center" }}>
-              <Typography variant="h5" color="primary" fontWeight={700}>
+              <Typography variant="h5" color="primary" sx={{ fontWeight: 700 }}>
               {formatNumber(currentStats.totalShoes)}
               </Typography>
-              <Typography variant="body2" color="text.secondary">Shoes Played</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>Shoes Played</Typography>
             </Box>
 
             <Box sx={{ textAlign: "center" }}>
-              <Typography variant="h5" fontWeight={700} color={currentStats.winRate >= 50 ? "success.main" : "error.main"}>
+              <Typography variant="h5" sx={{ fontWeight: 700, color: currentStats.winRate >= 50 ? "success.main" : "error.main" }}>
               {formatPercent(currentStats.winRate)}
               </Typography>
-              <Typography variant="body2" color="text.secondary">Win Rate</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>Win Rate</Typography>
             </Box>
 
             <Box sx={{ textAlign: "center" }}>
-              <Typography variant="h5" fontWeight={700} color={currentStats.netWinnings >= 0 ? "success.main" : "error.main"}>
+              <Typography variant="h5" sx={{ fontWeight: 700, color: currentStats.netWinnings >= 0 ? "success.main" : "error.main" }}>
               {formatCurrency(currentStats.netWinnings)}
               </Typography>
-              <Typography variant="body2" color="text.secondary">Net Winnings</Typography>
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>Net Winnings</Typography>
             </Box>
           </Box>
         )}
 
         {isRunning && (
           <Box sx={{ mt: 2, textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">Running optimal basic strategy simulation...</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>Running optimal basic strategy simulation...</Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
               Multi-threaded processing on {navigator.hardwareConcurrency || 4} CPU cores
             </Typography>
           </Box>

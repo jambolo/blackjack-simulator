@@ -17,7 +17,7 @@ export function SimulationConfiguration({ simulationConfig, onSimulationConfigCh
           id="shoe-count"
           label="Number of Shoes to Simulate"
           type="number"
-          inputProps={{ min: 1, max: 100000000, step: 1 }}
+          slotProps={{ htmlInput: { min: 1, max: 100000000, step: 1 } }}
           value={simulationConfig.shoeCount}
           onChange={(e) => {
             const value = parseInt(e.target.value) || DEFAULT_SIMULATION_CONFIG.shoeCount;
@@ -26,7 +26,7 @@ export function SimulationConfiguration({ simulationConfig, onSimulationConfigCh
           }}
           fullWidth
         />
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
           Range: 1 to 100,000,000 shoes. More shoes provide more accurate results but take longer to run.
       </Typography>
     </Stack>

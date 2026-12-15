@@ -1,13 +1,9 @@
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import type { FallbackProps } from "react-error-boundary";
 import { Alert, AlertTitle, Box, Button, Paper, Typography } from "@mui/material";
 
-interface ErrorFallbackProps {
-  error: Error;
-  resetErrorBoundary: () => void;
-}
-
-export const ErrorFallback = ({ error, resetErrorBoundary }: ErrorFallbackProps) => {
+export const ErrorFallback = ({ error, resetErrorBoundary }: FallbackProps) => {
   return (
     <Box sx={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", p: 2 }}>
       <Box sx={{ width: "100%", maxWidth: 520 }}>
@@ -17,7 +13,7 @@ export const ErrorFallback = ({ error, resetErrorBoundary }: ErrorFallbackProps)
         </Alert>
 
         <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
-          <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+          <Typography variant="subtitle2" sx={{ color: "text.secondary", mb: 1 }}>
             Error Details
           </Typography>
           <Box
@@ -33,7 +29,7 @@ export const ErrorFallback = ({ error, resetErrorBoundary }: ErrorFallbackProps)
               fontSize: 12,
             }}
           >
-            {error.message}
+            {error instanceof Error ? error.message : String(error)}
           </Box>
         </Paper>
 

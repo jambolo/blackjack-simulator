@@ -33,7 +33,7 @@ export function StrategyStatus({ rules = DEFAULT_RULES }: StrategyStatusProps) {
     <Card variant="outlined">
       <CardContent>
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-          <Typography variant="subtitle1" fontWeight={600}>Active Strategy</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Active Strategy</Typography>
           <Chip
             size="small"
             color={strategyInfo.loaded ? "success" : "error"}
@@ -44,14 +44,14 @@ export function StrategyStatus({ rules = DEFAULT_RULES }: StrategyStatusProps) {
         {strategyInfo.loaded && (
           <Box>
             <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: "grey.100", mb: 1 }}>
-              <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
                 {strategyInfo.name}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
                 Rules: {strategyInfo.rulesSummary}
               </Typography>
             </Box>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
               Strategy automatically updates when rule configuration changes
             </Typography>
           </Box>

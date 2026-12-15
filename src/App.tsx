@@ -111,7 +111,7 @@ function App() {
             <Typography variant="h4" gutterBottom>
             Blackjack Simulation Tool
             </Typography>
-            <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 720, mx: "auto" }}>
+            <Typography variant="body1" sx={{ color: "text.secondary", maxWidth: 720, mx: "auto" }}>
             Analyze different blackjack rule variations using basic strategy.
             </Typography>
           </Box>
@@ -132,13 +132,13 @@ function App() {
 
           <Card variant="outlined">
             <CardContent>
-              <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" spacing={2} sx={{ mb: 2 }}>
+              <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ justifyContent: "space-between", mb: 2 }}>
                 <Box>
                   <Typography variant="h6">Simulation Control</Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     Run {simulationConfig.shoeCount.toLocaleString()} complete shoes using basic strategy
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
                     Multi-threaded simulation using {navigator.hardwareConcurrency || 4} CPU cores
                   </Typography>
                 </Box>
