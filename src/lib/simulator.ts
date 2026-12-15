@@ -4,6 +4,12 @@ import { PlayerLogic } from './player-logic';
 import { DealerLogic } from './dealer-logic';
 import { StrategyManager } from './strategy-loader';
 import { HiLoCounter } from './card-counter';
+import type { Rng } from './rng';
+
+export interface BlackjackGameOptions {
+  rng?: Rng;
+  deck?: Deck;
+}
 
 export class BlackjackGame {
   private deck: Deck;
@@ -17,9 +23,9 @@ export class BlackjackGame {
   private completedShoes: number = 0;
   private currentShoeHands: number = 0;
 
-  constructor(rules: BlackjackRules) {
+  constructor(rules: BlackjackRules, options: BlackjackGameOptions = {}) {
     this.rules = rules;
-    this.deck = new Deck(rules.deckCount);
+    this.deck = options.deck ?? new Deck(rules.deckCount, options.rng);
     this.stats = this.initializeStats();
     this.playerLogic = new PlayerLogic(rules, this.stats);
     this.dealerLogic = new DealerLogic(rules);

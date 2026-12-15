@@ -1,10 +1,13 @@
 import { Card, Hand, BlackjackRules } from './types';
+import type { Rng } from './rng';
 
 export class Deck {
   private cards: Card[] = [];
   private discardPile: Card[] = [];
+  private readonly rng: Rng;
 
-  constructor(deckCount: number) {
+  constructor(deckCount: number, rng: Rng = Math.random) {
+    this.rng = rng;
     this.initialize(deckCount);
     this.shuffle();
   }
@@ -30,7 +33,7 @@ export class Deck {
   shuffle(): void {
     // Fisher-Yates shuffle
     for (let i = this.cards.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(this.rng() * (i + 1));
       [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
     }
   }
@@ -42,6 +45,12 @@ export class Deck {
     const card = this.cards.pop()!;
     this.discardPile.push(card);
     return card;
+  }
+
+  // Replaces undealt cards so deal() returns cards[0], cards[1], ... in order
+  loadCards(cards: Card[]): void {
+    this.cards = cards.slice().reverse();
+    this.discardPile = [];
   }
 
   hasEnoughCards(count: number): boolean {

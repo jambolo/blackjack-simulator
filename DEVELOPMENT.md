@@ -30,14 +30,29 @@ The build warns about large chunks. This is expected (MUI and Recharts) and not 
 
 ## Testing
 
-There is no automated test suite yet. Before opening a PR:
+Run the tests with `pnpm test`. It runs `vitest run` (Vitest, a single non-watch run). The root `vitest.config.ts` merges `vite.config.ts`, so the `@/` alias works in tests.
+
+Tests are colocated with the code. Files named `src/**/*.test.ts` run in the node environment. Files named `src/**/*.test.tsx` run in jsdom and are component tests (using `@testing-library/react`). Globals are off, so import `describe`, `it`, `expect` and the rest explicitly from `'vitest'`. Call `cleanup()` from `@testing-library/react` in `afterEach` when a file renders more than once.
+
+Before opening a PR:
 
 1. `pnpm run lint` passes.
-2. `pnpm exec tsc --noEmit` reports no new errors. It currently fails with errors left over from the MUI 9 and react-error-boundary 6 upgrades (MUI style props such as `fontWeight` passed directly to components, `TextField` `inputProps`, and `FallbackProps.error` now typed `unknown`).
-3. `pnpm run build` succeeds.
-4. Run a simulation in the browser (100,000 shoes, default rules) and check that the house edge lands around 0.4–0.7%. Then change the rules you touched and check that the edge moves in the expected direction.
+2. `pnpm test` passes.
+3. `pnpm exec tsc --noEmit` reports no new errors. It currently fails with errors left over from the MUI 9 and react-error-boundary 6 upgrades (MUI style props such as `fontWeight` passed directly to components, `TextField` `inputProps`, and `FallbackProps.error` now typed `unknown`).
+4. `pnpm run build` succeeds.
+5. Run a simulation in the browser (100,000 shoes, default rules) and check that the house edge lands around 0.4–0.7%. Then change the rules you touched and check that the edge moves in the expected direction.
 
-Unit tests for deterministic logic would be welcome. The best candidates are `HandCalculator`, `DealerLogic.shouldDealerHit`, `BlackjackGame.calculateResults`, `HiLoCounter`, and strategy lookups. A test runner would need to be added (Vitest fits the existing Vite setup).
+#### Writing deterministic tests
+
+- `createSeededRng(seed)` in `src/lib/rng.ts` returns a seeded `Rng` (`() => number` in [0, 1)).
+- `new Deck(deckCount, rng)` shuffles with that RNG. The default is `Math.random`.
+- `deck.loadCards(cards)` makes `deal()` return `cards[0]`, `cards[1]`, ... in order.
+- `new BlackjackGame(rules, { rng })` or `new BlackjackGame(rules, { deck })` injects either one.
+- `BlackjackGame.playHand()` reshuffles first when fewer than `Math.floor(penetration * 52)` cards remain. A loaded sequence shorter than that is replaced by a fresh shuffled shoe before the first deal.
+
+#### No simulations in component tests
+
+jsdom has no `Worker`. Component tests must never start a simulation: do not click Run and do not call `runSimulationMultiThreaded`.
 
 ### Debugging the simulation
 

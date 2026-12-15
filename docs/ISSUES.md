@@ -362,13 +362,6 @@ Use as regression targets. 6 decks, penetration 2, DAS on, no RSA, no HSA, no su
 - deps: UI-01, UI-03, UI-04
 - docs: `DEVELOPMENT.md:23-27`, `:36`; `CLAUDE.md` Gotchas
 
-### BLD-02 No tests; simulation is not reproducible
-- sev: S2
-- ev: [read]
-- where: no test runner in `package.json`; `src/lib/blackjack-engine.ts:33` uses `Math.random`
-- problem: every SIM issue above was undetectable. Deterministic tests need a controllable card order.
-- fix: add Vitest and a `test` script. Give `Deck` an injectable RNG and a way to load a fixed card sequence. Add unit tests for `HandCalculator`, `DealerLogic.shouldDealerHit`, `calculateResults`, `HiLoCounter`, chart validation, and scripted-deck tests for each SIM `test` line. Add a seeded Monte Carlo regression test against the baselines table with a tolerance.
-
 ### BLD-03 No CI
 - sev: S3
 - ev: [read]
