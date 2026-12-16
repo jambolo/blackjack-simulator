@@ -222,7 +222,7 @@ A missing row or cell throws; there are no fallbacks.
 
 - **Running count**: the sum over all cards dealt from the current shoe.
 - **Decks remaining**: `(deckCount × 52 − cardsDealt) / 52`, floored at 0.5.
-- **True count**: running count ÷ decks remaining, floored to an integer (`Math.floor`) when used as a bin key: −0.5 → −1, −1.5 → −2, 0.5 → 0, 1.5 → 1. The true count is used only for statistics binning and the betting spread; play decisions never read it.
+- **True count**: running count ÷ decks remaining, computed as running count × 52 ÷ cards remaining (at least 26) so there is a single rounding and whole-number true counts are exact; floored to an integer (`Math.floor`) when used as a bin key: −0.5 → −1, −1.5 → −2, 0.5 → 0, 1.5 → 1. The true count is used only for statistics binning and the betting spread; play decisions never read it.
 
 Every dealt card is counted as soon as it's dealt, including the dealer's hole card. The true count used for a round is the one before the deal.
 

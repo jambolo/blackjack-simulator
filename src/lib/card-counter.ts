@@ -55,11 +55,11 @@ export class HiLoCounter {
   }
 
   /**
-   * Get the true count (running count / decks remaining)
+   * Get the true count (running count × 52 / cards remaining, at least 26)
    */
   getTrueCount(): number {
-    const decksRemaining = this.getDecksRemaining();
-    return this.runningCount / decksRemaining;
+    const cardsRemaining = this.totalDecks * 52 - this.cardsDealt;
+    return (this.runningCount * 52) / Math.max(26, cardsRemaining);
   }
 
   /**
