@@ -27,7 +27,7 @@ Vendor code is split into `react`, `mui` and `recharts` chunks via `build.rolldo
 
 ## Testing
 
-Run the tests with `pnpm test`. It runs `vitest run` (Vitest, a single non-watch run). The root `vitest.config.ts` merges `vite.config.ts`, so the `@/` alias works in tests.
+Run the tests with `pnpm test`. It runs `vitest run` (Vitest, a single non-watch run). The root `vitest.config.ts` merges `vite.config.ts`, so the `@/` alias works in tests. `pnpm coverage` writes an lcov report to `coverage/`.
 
 Tests are colocated with the code. Files named `src/**/*.test.ts` run in the node environment. Files named `src/**/*.test.tsx` run in jsdom and are component tests (using `@testing-library/react`). Globals are off, so import `describe`, `it`, `expect` and the rest explicitly from `'vitest'`. Call `cleanup()` from `@testing-library/react` in `afterEach` when a file renders more than once.
 
@@ -39,7 +39,14 @@ Before opening a PR:
 4. `pnpm run build` succeeds.
 5. Run a simulation in the browser (100,000 shoes, default rules) and check that the house edge lands around 0.4–0.7%. Then change the rules you touched and check that the edge moves in the expected direction.
 
-CI (`.github/workflows/ci.yml`) runs on every push and pull request: `pnpm install --frozen-lockfile`, `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, `pnpm run build`.
+CI (`.github/workflows/ci.yml`) runs on pushes to `main`, `develop`, and `release/**`, and on all pull requests:
+
+- `build-and-test`: `pnpm build` (includes the type check) and `pnpm test` on Ubuntu and Windows.
+- `lint`: `pnpm lint`, pull requests only.
+- `coverage`: on `develop` only, after `build-and-test` passes. Runs `pnpm coverage` and uploads `coverage/lcov.info` to Codecov. Requires the `CODECOV_TOKEN` repository secret.
+- `pages`: on `main` only, after `build-and-test` passes. Builds the site and deploys it to GitHub Pages.
+
+CD (`.github/workflows/cd.yml`) runs on pushes to `main` that change `package.json`. After building and testing, if tag `v<version>` doesn't exist, it creates and pushes the tag and merges `main` into `develop`.
 
 #### Writing deterministic tests
 
@@ -62,9 +69,9 @@ jsdom has no `Worker`. Component tests must never start a simulation: do not cli
 
 ## Deploying
 
-The app is a static site. `pnpm run build` writes everything to `dist/`; upload it to any static host (GitHub Pages, Netlify, S3, and so on). No deployment pipeline is configured; CI (`.github/workflows/ci.yml`) only runs checks.
+The app is a static site. `pnpm run build` writes everything to `dist/`. The CI `pages` job deploys it to GitHub Pages on every push to `main`. In the repo settings, set Pages → Source to GitHub Actions.
 
-- `vite.config.ts` doesn't set `base`, so the build expects to be served from the domain root. To serve from a subpath (for example GitHub Pages at `/blackjack-simulator/`), set `base` in `vite.config.ts`.
+- `vite.config.ts` doesn't set `base`, so a local build expects to be served from the domain root. The `pages` job passes `--base` with the Pages subpath (`/blackjack-simulator/`). For another subpath host, run `pnpm build --base /<path>/`.
 - Workers are emitted as separate module chunks. The host must serve `.js` files with a JavaScript MIME type.
 
 Dependabot (`.github/dependabot.yml`) opens daily npm update PRs.

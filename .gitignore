@@ -27,3 +27,6 @@ dist-ssr
 .env
 # LLM configuration files
 .claude/
+
+# Test coverage
+coverage/

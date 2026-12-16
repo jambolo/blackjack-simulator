@@ -1,5 +1,8 @@
 # Blackjack Simulator
 
+[![CI](https://github.com/jambolo/blackjack-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/jambolo/blackjack-simulator/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/jambolo/blackjack-simulator/branch/develop/graph/badge.svg)](https://codecov.io/gh/jambolo/blackjack-simulator)
+
 A browser-based Monte Carlo simulator for blackjack. Pick a set of casino rules, run anywhere from one to 100 million shoes of perfect basic-strategy play, and see the resulting house edge, hand outcomes, and how returns change with the Hi-Lo true count.
 
 Everything runs locally in your browser. Simulations are spread across up to 8 Web Workers, so a 100,000-shoe run typically finishes in seconds.
