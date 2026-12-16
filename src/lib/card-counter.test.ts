@@ -97,4 +97,38 @@ describe('HiLoCounter', () => {
     expect(tag('6', 6)).toBe(1);
     expect(tag('2', 2)).toBe(1);
   });
+  it('gives an exact whole-number true count of 13', () => {
+    const counter = new HiLoCounter(6);
+    counter.countCards(Array.from({ length: 35 }, () => makeCard('5')));
+    counter.countCards(Array.from({ length: 137 }, () => makeCard('8')));
+    expect(counter.getTrueCountInteger()).toBe(13);
+  });
+
+  it('gives an exact whole-number true count of -13', () => {
+    const counter = new HiLoCounter(6);
+    counter.countCards(Array.from({ length: 15 }, () => makeCard('K')));
+    counter.countCards(Array.from({ length: 237 }, () => makeCard('8')));
+    expect(counter.getTrueCountInteger()).toBe(-13);
+  });
+
+  it('matches the integer floor of the true count for every reachable state', () => {
+    // Integer floor of n / d (d > 0) via remainder; n - r is an exact multiple of d
+    const floorDiv = (n: number, d: number): number => {
+      const r = ((n % d) + d) % d;
+      return (n - r) / d;
+    };
+    let mismatches = 0;
+    for (const decks of [1, 2, 6]) {
+      const counter = new HiLoCounter(decks);
+      const state = counter as unknown as { runningCount: number; cardsDealt: number };
+      for (let remaining = 26; remaining <= decks * 52; remaining++) {
+        state.cardsDealt = decks * 52 - remaining;
+        for (let rc = -remaining; rc <= remaining; rc++) {
+          state.runningCount = rc;
+          if (counter.getTrueCountInteger() !== floorDiv(rc * 52, remaining)) mismatches++;
+        }
+      }
+    }
+    expect(mismatches).toBe(0);
+  });
 });

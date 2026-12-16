@@ -1,7 +1,7 @@
 {
     "name": "blackjack-simulator",
     "private": true,
-    "version": "1.0.0",
+    "version": "1.0.1",
     "type": "module",
     "packageManager": "pnpm@10.20.0",
     "scripts": {
@@ -11,6 +11,7 @@
         "optimize": "vite optimize",
         "preview": "vite preview",
         "test": "vitest run",
+        "coverage": "vitest run --coverage --coverage.reporter=lcov",
         "typecheck": "tsc --noEmit"
     },
     "dependencies": {
@@ -31,6 +32,7 @@
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react-swc": "^4.3.3",
+        "@vitest/coverage-v8": "^5.1.2",
         "eslint": "^10.17.0",
         "eslint-plugin-react-hooks": "^7.1.1",
         "eslint-plugin-react-refresh": "^0.5.8",
